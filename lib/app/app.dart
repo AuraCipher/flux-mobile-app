@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'router.dart';
 
-class QuickChatApp extends StatelessWidget {
-  const QuickChatApp({super.key});
+class FluxApp extends StatelessWidget {
+  const FluxApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'QuickChat',
-      theme: QuickChatTheme.light,
-      darkTheme: QuickChatTheme.dark,
+      title: 'Flux',
+      theme: FluxTheme.light,
+      darkTheme: FluxTheme.dark,
       routerConfig: routerProvider,
       debugShowCheckedModeBanner: false,
     );

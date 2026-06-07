@@ -6,14 +6,14 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('QuickChat')),
+      appBar: AppBar(title: const Text('Flux')),
       body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.chat_bubble_outline, size: 64, color: Colors.teal),
             SizedBox(height: 16),
-            Text('Welcome to QuickChat', style: TextStyle(fontSize: 24)),
+            Text('Welcome to Flux', style: TextStyle(fontSize: 24)),
           ],
         ),
       ),

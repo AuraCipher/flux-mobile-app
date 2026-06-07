@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class QuickChatTheme {
+class FluxTheme {
   static const Color _primaryColor = Color(0xFF00B4D8);
   static const Color _surfaceDark = Color(0xFF1A1A2E);
 

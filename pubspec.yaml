@@ -1,5 +1,5 @@
-name: quickchat_mobile
-description: "QuickChat — real-time social messaging app. Flutter, Riverpod, GoRouter, Dio."
+name: flux
+description: "Flux — real-time social messaging app. Flutter, Riverpod, GoRouter, Dio."
 publish_to: 'none'
 version: 1.0.0+1
 

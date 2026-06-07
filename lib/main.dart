@@ -4,5 +4,5 @@ import 'app/app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: QuickChatApp()));
+  runApp(const ProviderScope(child: FluxApp()));
 }
