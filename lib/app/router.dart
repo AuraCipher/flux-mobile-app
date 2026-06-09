@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/providers/auth_provider.dart';
 import '../features/auth/providers/auth_state.dart';
+import '../features/auth/presentation/signup/signup_screen.dart';
+import '../features/auth/presentation/signup/verification_prompt_screen.dart';
 import '../features/home/presentation/home_page.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
@@ -54,13 +56,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
 
-      // Don't redirect while checking auth state (cold start)
       if (isInitializing) return null;
 
-      // Not logged in → login screen
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 
-      // Logged in → redirect away from auth routes
       if (isLoggedIn && isAuthRoute) return '/';
 
       return null;
@@ -77,9 +76,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/auth/signup',
         name: 'signup',
-        builder: (context, state) => const _AuthPlaceholder(
-          label: 'Sign Up — coming in Phase 14',
-        ),
+        builder: (context, state) => const SignupScreen(),
+      ),
+      GoRoute(
+        path: '/auth/verify',
+        name: 'verifyPrompt',
+        builder: (context, state) => const VerificationPromptScreen(),
       ),
       GoRoute(
         path: '/auth/forgot-password',
