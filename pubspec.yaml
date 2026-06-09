@@ -29,6 +29,18 @@ dev_dependencies:
   json_serializable: ^6.8.0
   freezed: ^2.5.2
   mocktail: ^1.0.3
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/logo.png
+    - assets/images/logo-bgless.png
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo-bgless.png"
+  adaptive_icon_background: "#1A1A2E"
+  adaptive_icon_foreground: "assets/images/logo-bgless.png"
+  remove_alpha_ios: false

@@ -1,0 +1,26 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'auth_state.freezed.dart';
+
+@freezed
+sealed class AuthState with _$AuthState {
+  /// App just started — checking stored credentials.
+  const factory AuthState.initial() = AuthStateInitial;
+
+  /// User is authenticated with tokens and profile data.
+  const factory AuthState.authenticated({
+    required String accessToken,
+    required String userId,
+    required String email,
+    required String username,
+    String? displayName,
+    String? avatarUrl,
+  }) = AuthStateAuthenticated;
+
+  /// User is not authenticated. Optional [error] message.
+  const factory AuthState.unauthenticated([String? error]) =
+      AuthStateUnauthenticated;
+
+  /// Auth action in progress (login, logout, refresh).
+  const factory AuthState.loading() = AuthStateLoading;
+}

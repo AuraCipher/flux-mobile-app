@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flux/app/app.dart';
 
 void main() {
-  testWidgets('Flux app renders home page', (WidgetTester tester) async {
+  testWidgets('Flux app redirects to login when unauthenticated',
+      (WidgetTester tester) async {
     await tester.pumpWidget(
       const ProviderScope(child: FluxApp()),
     );
+
+    // Wait for auth check to complete (refresh will fail → unauthenticated)
     await tester.pumpAndSettle();
 
-    expect(find.text('Flux'), findsWidgets);
-    expect(find.text('Welcome to Flux'), findsOneWidget);
+    // Should redirect to login screen (shows branded placeholder)
+    expect(find.text('Login — coming in Phase 15'), findsOneWidget);
   });
 }
