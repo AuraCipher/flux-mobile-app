@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../storage/auth_storage.dart';
+import '../../features/auth/providers/auth_provider.dart' show authStateProvider;
+import 'auth_interceptor.dart';
+import 'error_interceptor.dart';
 
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(
@@ -20,6 +24,22 @@ final dioProvider = Provider<Dio>((ref) {
     ),
   );
 
+  // Error interceptor first (catches all errors, normalizes to ApiException)
+  dio.interceptors.add(ErrorInterceptor());
+
+  // Auth interceptor second (injects Bearer token, handles 401 refresh)
+  final authStorage = ref.read(authStorageProvider);
+  dio.interceptors.add(AuthInterceptor(
+    storage: authStorage,
+    dio: dio,
+    onRefreshFailed: () {
+      // Defer invalidation to avoid circular dependency:
+      // dioProvider → authStateProvider → authRepositoryProvider → dioProvider
+      Future.microtask(() => ref.invalidate(authStateProvider));
+    },
+  ));
+
+  // Log interceptor last (for debugging)
   dio.interceptors.add(LogInterceptor(
     requestBody: true,
     responseBody: true,
