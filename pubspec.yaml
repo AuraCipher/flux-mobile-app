@@ -41,14 +41,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/logo.png
+    - assets/images/logo2.png
     - assets/images/white-bgless.png
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/white-bgless.png"
+  image_path: "assets/images/logo2.png"
   adaptive_icon_background: "#1A1A2E"
-  adaptive_icon_foreground: "assets/images/white-bgless.png"
+  adaptive_icon_foreground: "assets/images/logo2.png"
   remove_alpha_ios: false
 
 flutter_native_splash:
