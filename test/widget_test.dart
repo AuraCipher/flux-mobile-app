@@ -12,7 +12,7 @@ void main() {
     // Wait for auth check to complete (refresh will fail → unauthenticated)
     await tester.pumpAndSettle();
 
-    // Should redirect to login screen (shows branded placeholder)
-    expect(find.text('Login — coming in Phase 15'), findsOneWidget);
+    // Should redirect to login screen (now the real LoginScreen)
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 }

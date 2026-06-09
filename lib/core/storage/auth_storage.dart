@@ -11,13 +11,26 @@ class AuthStorage {
   static const _accessTokenKey = 'auth_access_token';
   static const _refreshTokenKey = 'auth_refresh_token';
   static const _userKey = 'auth_user_data';
+  static const _rememberMeKey = 'auth_remember_me';
 
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    bool persist = true,
   }) async {
-    await _storage.write(_accessTokenKey, accessToken);
-    await _storage.write(_refreshTokenKey, refreshToken);
+    if (persist) {
+      await _storage.write(_accessTokenKey, accessToken);
+      await _storage.write(_refreshTokenKey, refreshToken);
+    }
+  }
+
+  Future<void> setRememberMe(bool value) async {
+    await _storage.write(_rememberMeKey, value.toString());
+  }
+
+  Future<bool> get rememberMe async {
+    final value = await _storage.read(_rememberMeKey);
+    return value == 'true';
   }
 
   Future<String?> get accessToken => _storage.read(_accessTokenKey);

@@ -5,6 +5,7 @@ import '../features/auth/providers/auth_provider.dart';
 import '../features/auth/providers/auth_state.dart';
 import '../features/auth/presentation/signup/signup_screen.dart';
 import '../features/auth/presentation/signup/verification_prompt_screen.dart';
+import '../features/auth/presentation/login/login_screen.dart';
 import '../features/home/presentation/home_page.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
@@ -69,9 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/auth/login',
         name: 'login',
-        builder: (context, state) => const _AuthPlaceholder(
-          label: 'Login — coming in Phase 15',
-        ),
+        builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
         path: '/auth/signup',

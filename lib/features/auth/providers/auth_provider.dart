@@ -33,7 +33,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     }
   }
 
-  Future<void> login(String login, String password) async {
+  Future<void> login(String login, String password, {bool persist = true}) async {
     state = const AsyncLoading();
     try {
       final repository = ref.read(authRepositoryProvider);
@@ -42,6 +42,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       await ref.read(authStorageProvider).saveTokens(
             accessToken: result.accessToken,
             refreshToken: result.refreshToken,
+            persist: persist,
           );
 
       await ref.read(authStorageProvider).saveUserData(result.user);
