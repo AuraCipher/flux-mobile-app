@@ -20,6 +20,11 @@ dependencies:
   connectivity_plus: ^6.1.0
   cached_network_image: ^3.4.0
 
+  # ADD THESE:
+  google_fonts: ^6.2.1          # for DM Sans fallback on Android
+  shimmer: ^3.0.0               # skeleton loading (Instagram style)
+  flutter_animate: ^4.5.0       # smooth micro-animations
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -30,17 +35,26 @@ dev_dependencies:
   freezed: ^2.5.2
   mocktail: ^1.0.3
   flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.4
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/logo.png
-    - assets/images/logo-bgless.png
+    - assets/images/white-bgless.png
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo-bgless.png"
+  image_path: "assets/images/logo.png"
   adaptive_icon_background: "#1A1A2E"
-  adaptive_icon_foreground: "assets/images/logo-bgless.png"
+  adaptive_icon_foreground: "assets/images/logo.png"
   remove_alpha_ios: false
+
+flutter_native_splash:
+  color: "#1A1A2E"
+  image: "assets/images/white-bgless.png"
+  android: true
+  ios: false
+  android_gravity: center
+  fullscreen: true

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../../app/colors.dart';
+import '../../../../app/spacing.dart';
 
-/// Shared scaffold layout for all authentication screens.
-/// Provides: scrollable body, centered card layout, Flux branding.
 class AuthScaffold extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -12,57 +13,105 @@ class AuthScaffold extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
-    this.bottomWidget,
     required this.child,
+    this.bottomWidget,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Logo
-                  Image.asset(
-                    'assets/images/logo.png',
-                    height: 100,
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    title,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      subtitle!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: FluxColors.background,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          child: GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            behavior: HitTestBehavior.opaque,
+            child: Center(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.screenPadding,
+                  vertical: Spacing.xl,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Logo — Instagram shows logo centered, no card
+                      _LogoMark(),
+                      const SizedBox(height: Spacing.xxl),
+
+                      // Title
+                      Text(
+                        title,
+                        style: theme.textTheme.headlineLarge?.copyWith(
+                          color: FluxColors.textPrimary,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  child,
-                  if (bottomWidget != null) ...[
-                    const SizedBox(height: 24),
-                    bottomWidget!,
-                  ],
-                ],
+
+                      if (subtitle != null) ...[
+                        const SizedBox(height: Spacing.sm),
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: FluxColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+
+                      const SizedBox(height: Spacing.xl),
+
+                      // Form content
+                      child,
+
+                      if (bottomWidget != null) ...[
+                        const SizedBox(height: Spacing.xl),
+
+                        // Instagram-style hairline divider before bottom link
+                        const Divider(thickness: 0.5),
+                        const SizedBox(height: Spacing.md),
+
+                        bottomWidget!,
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LogoMark extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: FluxColors.gradient,
+        ).createShader(bounds),
+        child: const Text(
+          'flux',
+          style: TextStyle(
+            fontSize: 52,
+            fontWeight: FontWeight.w700,
+            color: Colors.white, // masked by gradient
+            letterSpacing: -2,
+            height: 1,
           ),
         ),
       ),

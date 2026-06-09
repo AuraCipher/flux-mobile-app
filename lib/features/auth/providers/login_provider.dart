@@ -6,7 +6,6 @@ import 'auth_provider.dart';
 class LoginFormState {
   final String login;
   final String password;
-  final bool rememberMe;
   final bool isSubmitting;
   final String? loginError;
   final String? passwordError;
@@ -19,7 +18,6 @@ class LoginFormState {
   const LoginFormState({
     this.login = '',
     this.password = '',
-    this.rememberMe = true,
     this.isSubmitting = false,
     this.loginError,
     this.passwordError,
@@ -33,7 +31,6 @@ class LoginFormState {
   LoginFormState copyWith({
     String? login,
     String? password,
-    bool? rememberMe,
     bool? isSubmitting,
     String? loginError,
     String? passwordError,
@@ -46,7 +43,6 @@ class LoginFormState {
     return LoginFormState(
       login: login ?? this.login,
       password: password ?? this.password,
-      rememberMe: rememberMe ?? this.rememberMe,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       loginError: loginError,
       passwordError: passwordError,
@@ -84,10 +80,6 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
     _updateFormValid();
   }
 
-  void onRememberMeChanged(bool value) {
-    state = state.copyWith(rememberMe: value);
-  }
-
   void _updateFormValid() {
     final loginOk = state.login.trim().isNotEmpty;
     final passwordOk = state.password.isNotEmpty;
@@ -102,13 +94,14 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
     );
 
     try {
+      // Remember-me is always on (Instagram-style — persist tokens by default)
       await _authNotifier.login(
         state.login.trim(),
         state.password,
-        persist: state.rememberMe,
+        persist: true,
       );
 
-      await _authStorage.setRememberMe(state.rememberMe);
+      await _authStorage.setRememberMe(true);
 
       state = state.copyWith(isSubmitting: false);
       return true;

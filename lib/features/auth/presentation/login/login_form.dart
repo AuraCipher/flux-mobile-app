@@ -1,150 +1,115 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../../../app/colors.dart';
+import '../../../../app/spacing.dart';
 import '../../providers/login_provider.dart';
-import '../widgets/password_field.dart';
+import '../widgets/flux_text_field.dart';
+import '../widgets/flux_button.dart';
 
 class LoginForm extends ConsumerWidget {
   const LoginForm({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(loginProvider);
+    final state    = ref.watch(loginProvider);
     final notifier = ref.read(loginProvider.notifier);
-    final theme = Theme.of(context);
 
-    return Form(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Username field
+        FluxTextField(
+          hint: 'Username',
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.next,
+          enabled: !state.isSubmitting,
+          errorText: state.loginTouched ? state.loginError : null,
+          onChanged: notifier.onLoginChanged,
+          autofocus: true,
+        ),
+        const SizedBox(height: Spacing.sm),
+
+        // Password field
+        FluxTextField(
+          hint: 'Password',
+          obscureText: true,
+          textInputAction: TextInputAction.done,
+          enabled: !state.isSubmitting,
+          errorText: state.passwordTouched ? state.passwordError : null,
+          onChanged: notifier.onPasswordChanged,
+          onSubmitted: (_) => _submit(notifier, state, context),
+        ),
+        const SizedBox(height: Spacing.md),
+
+        // Error banner
+        if (state.generalError != null) ...[
+          _ErrorBanner(message: state.generalError!),
+          const SizedBox(height: Spacing.md),
+        ],
+
+        // Sign in button — Instagram blue filled
+        FluxButton(
+          label: 'Log in',
+          isLoading: state.isSubmitting,
+          enabled: state.isFormValid && !state.isSubmitting,
+          onTap: () => _submit(notifier, state, context),
+        ),
+        // TODO: Uncomment when forgot-password screen is built (Phase 16)
+        // const SizedBox(height: Spacing.md),
+        // Center(
+        //   child: TextButton(
+        //     onPressed: () {
+        //       HapticFeedback.lightImpact();
+        //       context.goNamed('forgotPassword');
+        //     },
+        //     child: const Text(
+        //       'Forgot password?',
+        //       style: TextStyle(
+        //         color: FluxColors.textSecondary,
+        //         fontSize: 13,
+        //         fontWeight: FontWeight.w400,
+        //       ),
+        //     ),
+        //   ),
+        // ),
+      ],
+    );
+  }
+
+  void _submit(notifier, state, BuildContext context) {
+    if (state.isFormValid && !state.isSubmitting) {
+      HapticFeedback.lightImpact();
+      notifier.submit();
+    }
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  const _ErrorBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: FluxColors.error.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: FluxColors.error.withOpacity(0.3)),
+      ),
+      child: Row(
         children: [
-          // Login field (email or username)
-          TextField(
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autocorrect: false,
-            enabled: !state.isSubmitting,
-            decoration: InputDecoration(
-              labelText: 'Email or username',
-              hintText: 'you@example.com',
-              prefixIcon: const Icon(Icons.person_outline),
-              errorText: state.loginTouched ? state.loginError : null,
-              filled: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+          const Icon(Icons.error_outline, color: FluxColors.error, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: FluxColors.error,
+                fontSize: 13,
               ),
             ),
-            onChanged: notifier.onLoginChanged,
-          ),
-          const SizedBox(height: 16),
-
-          // Password field
-          PasswordField(
-            label: 'Password',
-            errorText: state.passwordTouched ? state.passwordError : null,
-            onChanged: notifier.onPasswordChanged,
-          ),
-          const SizedBox(height: 4),
-
-          // Forgot password
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => context.goNamed('forgotPassword'),
-              child: const Text('Forgot password?'),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Remember Me
-          CheckboxListTile(
-            value: state.rememberMe,
-            onChanged: state.isSubmitting
-                ? null
-                : (value) => notifier.onRememberMeChanged(value ?? false),
-            title: const Text('Remember me'),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-          ),
-          const SizedBox(height: 16),
-
-          // General error banner
-          if (state.generalError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: state.verificationRequired
-                      ? theme.colorScheme.secondaryContainer
-                      : theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          state.verificationRequired
-                              ? Icons.info_outline
-                              : Icons.error_outline,
-                          color: state.verificationRequired
-                              ? theme.colorScheme.onSecondaryContainer
-                              : theme.colorScheme.error,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            state.generalError!,
-                            style: TextStyle(
-                              color: state.verificationRequired
-                                  ? theme.colorScheme.onSecondaryContainer
-                                  : theme.colorScheme.onErrorContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (state.verificationRequired) ...[
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => context.pushNamed(
-                          'verifyPrompt',
-                          extra: state.login,
-                        ),
-                        child: const Text('Resend verification email'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-          // Submit button
-          FilledButton(
-            onPressed: state.isFormValid && !state.isSubmitting
-                ? () async {
-                    final success = await notifier.submit();
-                    if (success && context.mounted) {
-                      notifier.reset();
-                    }
-                  }
-                : null,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: state.isSubmitting
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Log In', style: TextStyle(fontSize: 16)),
           ),
         ],
       ),
