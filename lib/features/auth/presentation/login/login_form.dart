@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../providers/login_provider.dart';
@@ -55,24 +56,23 @@ class LoginForm extends ConsumerWidget {
           enabled: state.isFormValid && !state.isSubmitting,
           onTap: () => _submit(notifier, state, context),
         ),
-        // TODO: Uncomment when forgot-password screen is built (Phase 16)
-        // const SizedBox(height: Spacing.md),
-        // Center(
-        //   child: TextButton(
-        //     onPressed: () {
-        //       HapticFeedback.lightImpact();
-        //       context.goNamed('forgotPassword');
-        //     },
-        //     child: const Text(
-        //       'Forgot password?',
-        //       style: TextStyle(
-        //         color: FluxColors.textSecondary,
-        //         fontSize: 13,
-        //         fontWeight: FontWeight.w400,
-        //       ),
-        //     ),
-        //   ),
-        // ),
+        const SizedBox(height: Spacing.md),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              context.goNamed('forgotPassword');
+            },
+            child: const Text(
+              'Forgot password?',
+              style: TextStyle(
+                color: FluxColors.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

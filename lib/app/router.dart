@@ -6,6 +6,8 @@ import '../features/auth/providers/auth_state.dart';
 import '../features/auth/presentation/signup/signup_screen.dart';
 import '../features/auth/presentation/signup/verification_prompt_screen.dart';
 import '../features/auth/presentation/login/login_screen.dart';
+import '../features/auth/presentation/password/forgot_password_screen.dart';
+import '../features/auth/presentation/password/reset_password_screen.dart';
 import '../features/home/presentation/home_page.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
@@ -85,9 +87,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/auth/forgot-password',
         name: 'forgotPassword',
-        builder: (context, state) => const _AuthPlaceholder(
-          label: 'Forgot Password — coming in Phase 16',
-        ),
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/auth/reset-password',
+        name: 'resetPassword',
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
 
       // Protected routes (authentication required)

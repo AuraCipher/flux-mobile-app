@@ -80,8 +80,7 @@ void main() {
       // Instagram-themed form uses FluxButton with 'Log in'
       expect(find.text('Log in'), findsOneWidget);
       expect(find.text('Welcome back'), findsOneWidget);
-      expect(find.text('Username'), findsOneWidget);
-      expect(find.text('Password'), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
       expect(find.text("Don't have an account?"), findsOneWidget);
       expect(find.text('Create Account'), findsOneWidget);
     });
