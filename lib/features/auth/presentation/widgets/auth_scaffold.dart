@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
+import '../../../../app/painters/login_background_painter.dart';
 
 class AuthScaffold extends StatelessWidget {
   final String title;
@@ -20,70 +21,67 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: FluxColors.background,
+        backgroundColor: Colors.black,
         resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: GestureDetector(
-            onTap: () => FocusScope.of(context).unfocus(),
-            behavior: HitTestBehavior.opaque,
-            child: Center(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.screenPadding,
-                  vertical: Spacing.xl,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Logo — Instagram shows logo centered, no card
-                      _LogoMark(),
-                      const SizedBox(height: Spacing.xxl),
-
-                      // Title
-                      Text(
-                        title,
-                        style: theme.textTheme.headlineLarge?.copyWith(
-                          color: FluxColors.textPrimary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-
-                      if (subtitle != null) ...[
-                        const SizedBox(height: Spacing.sm),
+        body: CustomPaint(
+          painter: const LoginBackgroundPainter(),
+          child: SafeArea(
+            child: GestureDetector(
+              onTap: () => FocusScope.of(context).unfocus(),
+              behavior: HitTestBehavior.opaque,
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.screenPadding,
+                    vertical: Spacing.xl,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LogoMark(),
+                        const SizedBox(height: Spacing.xxl),
                         Text(
-                          subtitle!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: FluxColors.textSecondary,
+                          title,
+                          style: GoogleFonts.urbanist(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFFF5F5F5),
+                            letterSpacing: -0.3,
                           ),
                           textAlign: TextAlign.center,
                         ),
-                      ],
-
-                      const SizedBox(height: Spacing.xl),
-
-                      // Form content
-                      child,
-
-                      if (bottomWidget != null) ...[
+                        if (subtitle != null) ...[
+                          const SizedBox(height: Spacing.sm),
+                          Text(
+                            subtitle!,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFFA8A8A8),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                         const SizedBox(height: Spacing.xl),
-
-                        // Instagram-style hairline divider before bottom link
-                        const Divider(thickness: 0.5),
-                        const SizedBox(height: Spacing.md),
-
-                        bottomWidget!,
+                        child,
+                        if (bottomWidget != null) ...[
+                          const SizedBox(height: Spacing.xl),
+                          const Divider(
+                            thickness: 0.5,
+                            color: Color(0xFF262626),
+                          ),
+                          const SizedBox(height: Spacing.md),
+                          bottomWidget!,
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -107,9 +105,9 @@ class _LogoMark extends StatelessWidget {
         ).createShader(bounds),
         child: Text(
           'flux',
-          style: GoogleFonts.orbitron(
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 72,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: Colors.white, // masked by gradient
             letterSpacing: -1,
             height: 1,

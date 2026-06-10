@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class FluxTheme {
   FluxTheme._();
@@ -32,49 +33,72 @@ class FluxTheme {
   );
 
   // ── TYPOGRAPHY ───────────────────────────────────────
-  // Instagram uses system font — SF Pro on iOS, Roboto on Android
-  // We use the default system font via TextTheme (no Google Fonts needed)
+  // Urbanist for display/headings — the logo font
+  // System font for body — faster rendering for chat messages
   static TextTheme _buildTextTheme(Color primary, Color secondary) {
     return TextTheme(
       // Display
-      displayLarge:  TextStyle(fontSize: 32, fontWeight: FontWeight.w700,
-          color: primary, letterSpacing: -0.5, height: 1.15),
-      displayMedium: TextStyle(fontSize: 26, fontWeight: FontWeight.w700,
-          color: primary, letterSpacing: -0.3, height: 1.2),
-      displaySmall:  TextStyle(fontSize: 22, fontWeight: FontWeight.w600,
-          color: primary, letterSpacing: -0.2, height: 1.2),
-
-      // Headlines — Instagram uses these for usernames, screen titles
-      headlineLarge:  TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
-          color: primary, letterSpacing: -0.2),
-      headlineMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w600,
-          color: primary, letterSpacing: -0.1),
-      headlineSmall:  TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-          color: primary),
-
-      // Body — messages, descriptions
-      bodyLarge:   TextStyle(fontSize: 15, fontWeight: FontWeight.w400,
-          color: primary, height: 1.5),
-      bodyMedium:  TextStyle(fontSize: 14, fontWeight: FontWeight.w400,
-          color: primary, height: 1.5),
-      bodySmall:   TextStyle(fontSize: 13, fontWeight: FontWeight.w400,
-          color: secondary, height: 1.4),
-
-      // Labels — timestamps, captions, badges
-      labelLarge:  TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
-          color: primary),
-      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w500,
-          color: secondary),
-      labelSmall:  TextStyle(fontSize: 10, fontWeight: FontWeight.w600,
-          color: secondary, letterSpacing: 0.3),
-
-      // Title
-      titleLarge:  TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
-          color: primary),
-      titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
-          color: primary),
-      titleSmall:  TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
-          color: primary),
+      displayLarge: GoogleFonts.urbanist(
+        fontSize: 32, fontWeight: FontWeight.w800,
+        color: primary, letterSpacing: -0.5, height: 1.15,
+      ),
+      displayMedium: GoogleFonts.urbanist(
+        fontSize: 26, fontWeight: FontWeight.w800,
+        color: primary, letterSpacing: -0.3, height: 1.2,
+      ),
+      displaySmall: GoogleFonts.urbanist(
+        fontSize: 22, fontWeight: FontWeight.w700,
+        color: primary, letterSpacing: -0.2,
+      ),
+      headlineLarge: GoogleFonts.urbanist(
+        fontSize: 20, fontWeight: FontWeight.w700,
+        color: primary, letterSpacing: -0.2,
+      ),
+      headlineMedium: GoogleFonts.urbanist(
+        fontSize: 17, fontWeight: FontWeight.w700,
+        color: primary,
+      ),
+      headlineSmall: GoogleFonts.urbanist(
+        fontSize: 15, fontWeight: FontWeight.w600,
+        color: primary,
+      ),
+      // Body uses system font — faster for chat message rendering
+      bodyLarge: TextStyle(
+        fontSize: 15, fontWeight: FontWeight.w400,
+        color: primary, height: 1.55,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14, fontWeight: FontWeight.w400,
+        color: primary, height: 1.5,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13, fontWeight: FontWeight.w400,
+        color: secondary, height: 1.4,
+      ),
+      labelLarge: GoogleFonts.urbanist(
+        fontSize: 14, fontWeight: FontWeight.w600,
+        color: primary,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 12, fontWeight: FontWeight.w500,
+        color: secondary,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 10, fontWeight: FontWeight.w600,
+        color: secondary, letterSpacing: 0.3,
+      ),
+      titleLarge: GoogleFonts.urbanist(
+        fontSize: 18, fontWeight: FontWeight.w700,
+        color: primary,
+      ),
+      titleMedium: GoogleFonts.urbanist(
+        fontSize: 16, fontWeight: FontWeight.w600,
+        color: primary,
+      ),
+      titleSmall: GoogleFonts.urbanist(
+        fontSize: 14, fontWeight: FontWeight.w600,
+        color: primary,
+      ),
     );
   }
 

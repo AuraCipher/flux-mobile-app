@@ -19,7 +19,6 @@ dependencies:
   freezed_annotation: ^2.4.1
   connectivity_plus: ^6.1.0
   cached_network_image: ^3.4.0
-
   # ADD THESE:
   google_fonts: ^6.2.1          # for DM Sans fallback on Android
   shimmer: ^3.0.0               # skeleton loading (Instagram style)
@@ -42,15 +41,33 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/logo2.png
+    - assets/images/logo4.png
     - assets/images/white-bgless.png
+    - assets/images/icon_bg_gradient.png
 
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/images/logo4.png"
-  adaptive_icon_background: "#1A1A2E"
+
+  # Android adaptive icon
+  adaptive_icon_background: "assets/images/icon_bg_gradient.png"
   adaptive_icon_foreground: "assets/images/logo4.png"
-  remove_alpha_ios: false
+
+  # iOS — no adaptive, just the image on dark background
+  remove_alpha_ios: true
+
+  # Web
+  web:
+    generate: true
+    image_path: "assets/images/logo4.png"
+    background_color: "#0F0C29"
+    theme_color: "#0F0C29"
+
+  # Windows
+  windows:
+    generate: true
+    image_path: "assets/images/logo4.png"
 
 flutter_native_splash:
   color: "#000000"
