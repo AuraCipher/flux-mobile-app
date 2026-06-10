@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../providers/signup_provider.dart';
-import '../widgets/password_field.dart';
 import '../widgets/flux_text_field.dart';
 import '../widgets/flux_button.dart';
 
@@ -42,9 +41,12 @@ class SignupForm extends ConsumerWidget {
           ),
           const SizedBox(height: Spacing.lg),
 
-          // Password field
-          PasswordField(
+          // Password field (matches login form style)
+          FluxTextField(
             hint: ' Password',
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            enabled: !state.isSubmitting,
             errorText: state.passwordTouched ? state.passwordError : null,
             onChanged: notifier.onPasswordChanged,
           ),
