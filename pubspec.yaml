@@ -53,8 +53,8 @@ flutter_launcher_icons:
   remove_alpha_ios: false
 
 flutter_native_splash:
-  color: "#1A1A2E"
-  image: "assets/images/white-bgless.png"
+  color: "#000000"
+  image: "assets/images/logo4.png"
   android: true
   ios: false
   android_gravity: center
