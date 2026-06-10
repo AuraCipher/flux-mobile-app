@@ -51,12 +51,61 @@ class _AuthPlaceholder extends StatelessWidget {
   }
 }
 
+/// Screen shown when user opens flux://app?verified=true deep link.
+class _VerifiedScreen extends StatelessWidget {
+  const _VerifiedScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_circle_outline, size: 80, color: Color(0xFF0095F6)),
+                const SizedBox(height: 24),
+                const Text(
+                  'Email Verified!',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F5)),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Your account is now active. You can log in and start using Flux.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Color(0xFFA8A8A8)),
+                ),
+                const SizedBox(height: 32),
+                FilledButton(
+                  onPressed: () => context.goNamed('login'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                    backgroundColor: const Color(0xFF0095F6),
+                  ),
+                  child: const Text('Go to Login', style: TextStyle(fontSize: 16)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
     initialLocation: '/',
     redirect: (context, state) {
+      // Handle deep link: flux://app?verified=true
+      if (state.uri.queryParameters['verified'] == 'true') {
+        return '/verified';
+      }
+
       final currentAuth = authState.valueOrNull;
       final isLoggedIn = currentAuth is AuthStateAuthenticated;
       final isInitializing = currentAuth is AuthStateInitial;
@@ -96,6 +145,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/auth/reset-password',
         name: 'resetPassword',
         builder: (context, state) => const ResetPasswordScreen(),
+      ),
+
+      // Deep link verified route
+      GoRoute(
+        path: '/verified',
+        name: 'verified',
+        builder: (context, state) => const _VerifiedScreen(),
       ),
 
       // Protected routes (authentication required)
