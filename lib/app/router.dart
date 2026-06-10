@@ -8,6 +8,9 @@ import '../features/auth/presentation/signup/verification_prompt_screen.dart';
 import '../features/auth/presentation/login/login_screen.dart';
 import '../features/auth/presentation/password/forgot_password_screen.dart';
 import '../features/auth/presentation/password/reset_password_screen.dart';
+import '../features/auth/presentation/profile/profile_screen.dart';
+import '../features/auth/presentation/profile/edit_profile_screen.dart';
+import '../features/auth/presentation/profile/change_password_screen.dart';
 import '../features/home/presentation/home_page.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
@@ -100,6 +103,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/',
         name: 'home',
         builder: (context, state) => const HomePage(),
+      ),
+      GoRoute(
+        path: '/profile',
+        name: 'profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        name: 'editProfile',
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/profile/change-password',
+        name: 'changePassword',
+        builder: (context, state) => const ChangePasswordScreen(),
       ),
     ],
   );
