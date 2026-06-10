@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 
@@ -104,13 +105,13 @@ class _LogoMark extends StatelessWidget {
           end: Alignment.topRight,
           colors: FluxColors.gradient,
         ).createShader(bounds),
-        child: const Text(
+        child: Text(
           'flux',
-          style: TextStyle(
-            fontSize: 52,
+          style: GoogleFonts.orbitron(
+            fontSize: 72,
             fontWeight: FontWeight.w700,
             color: Colors.white, // masked by gradient
-            letterSpacing: -2,
+            letterSpacing: -1,
             height: 1,
           ),
         ),

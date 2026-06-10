@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 class PasswordField extends StatefulWidget {
-  final String label;
   final String? hint;
   final String? errorText;
   final ValueChanged<String> onChanged;
@@ -9,7 +8,6 @@ class PasswordField extends StatefulWidget {
 
   const PasswordField({
     super.key,
-    required this.label,
     this.hint,
     this.errorText,
     required this.onChanged,
@@ -30,10 +28,8 @@ class _PasswordFieldState extends State<PasswordField> {
       obscureText: _obscured,
       onChanged: widget.onChanged,
       decoration: InputDecoration(
-        labelText: widget.label,
         hintText: widget.hint,
         errorText: widget.errorText,
-        prefixIcon: const Icon(Icons.lock_outline_rounded),
         suffixIcon: IconButton(
           icon: Icon(
             _obscured

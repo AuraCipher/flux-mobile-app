@@ -20,7 +20,7 @@ class LoginForm extends ConsumerWidget {
       children: [
         // Username field
         FluxTextField(
-          hint: 'Username',
+          hint: ' Username',
           keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
           enabled: !state.isSubmitting,
@@ -28,11 +28,11 @@ class LoginForm extends ConsumerWidget {
           onChanged: notifier.onLoginChanged,
           autofocus: true,
         ),
-        const SizedBox(height: Spacing.sm),
+        const SizedBox(height: Spacing.lg),
 
         // Password field
         FluxTextField(
-          hint: 'Password',
+          hint: ' Password',
           obscureText: true,
           textInputAction: TextInputAction.done,
           enabled: !state.isSubmitting,
@@ -40,7 +40,7 @@ class LoginForm extends ConsumerWidget {
           onChanged: notifier.onPasswordChanged,
           onSubmitted: (_) => _submit(notifier, state, context),
         ),
-        const SizedBox(height: Spacing.md),
+        const SizedBox(height: Spacing.xl),
 
         // Error banner
         if (state.generalError != null) ...[
