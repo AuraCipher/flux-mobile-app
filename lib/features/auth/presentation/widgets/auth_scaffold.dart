@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../../../app/painters/login_background_painter.dart';
@@ -50,7 +49,8 @@ class AuthScaffold extends StatelessWidget {
                         const SizedBox(height: Spacing.xxl),
                         Text(
                           title,
-                          style: GoogleFonts.urbanist(
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             color: const Color(0xFFF5F5F5),
@@ -105,7 +105,8 @@ class _LogoMark extends StatelessWidget {
         ).createShader(bounds),
         child: Text(
           'flux',
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(
+            fontFamily: 'PlusJakartaSans',
             fontSize: 72,
             fontWeight: FontWeight.w800,
             color: Colors.white, // masked by gradient

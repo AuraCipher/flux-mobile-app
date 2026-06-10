@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class FluxTheme {
   FluxTheme._();
@@ -38,27 +37,27 @@ class FluxTheme {
   static TextTheme _buildTextTheme(Color primary, Color secondary) {
     return TextTheme(
       // Display
-      displayLarge: GoogleFonts.urbanist(
+      displayLarge: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 32, fontWeight: FontWeight.w800,
         color: primary, letterSpacing: -0.5, height: 1.15,
       ),
-      displayMedium: GoogleFonts.urbanist(
+      displayMedium: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 26, fontWeight: FontWeight.w800,
         color: primary, letterSpacing: -0.3, height: 1.2,
       ),
-      displaySmall: GoogleFonts.urbanist(
+      displaySmall: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 22, fontWeight: FontWeight.w700,
         color: primary, letterSpacing: -0.2,
       ),
-      headlineLarge: GoogleFonts.urbanist(
+      headlineLarge: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 20, fontWeight: FontWeight.w700,
         color: primary, letterSpacing: -0.2,
       ),
-      headlineMedium: GoogleFonts.urbanist(
+      headlineMedium: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 17, fontWeight: FontWeight.w700,
         color: primary,
       ),
-      headlineSmall: GoogleFonts.urbanist(
+      headlineSmall: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 15, fontWeight: FontWeight.w600,
         color: primary,
       ),
@@ -75,7 +74,7 @@ class FluxTheme {
         fontSize: 13, fontWeight: FontWeight.w400,
         color: secondary, height: 1.4,
       ),
-      labelLarge: GoogleFonts.urbanist(
+      labelLarge: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 14, fontWeight: FontWeight.w600,
         color: primary,
       ),
@@ -87,15 +86,15 @@ class FluxTheme {
         fontSize: 10, fontWeight: FontWeight.w600,
         color: secondary, letterSpacing: 0.3,
       ),
-      titleLarge: GoogleFonts.urbanist(
+      titleLarge: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 18, fontWeight: FontWeight.w700,
         color: primary,
       ),
-      titleMedium: GoogleFonts.urbanist(
+      titleMedium: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 16, fontWeight: FontWeight.w600,
         color: primary,
       ),
-      titleSmall: GoogleFonts.urbanist(
+      titleSmall: TextStyle(fontFamily: 'Urbanist', 
         fontSize: 14, fontWeight: FontWeight.w600,
         color: primary,
       ),
