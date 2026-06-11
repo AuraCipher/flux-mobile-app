@@ -12,6 +12,7 @@ import '../features/auth/presentation/profile/profile_screen.dart';
 import '../features/auth/presentation/profile/edit_profile_screen.dart';
 import '../features/auth/presentation/profile/change_password_screen.dart';
 import '../features/home/presentation/home_page.dart';
+import 'main_shell.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
 class _AuthPlaceholder extends StatelessWidget {
@@ -115,7 +116,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 
-      if (isLoggedIn && isAuthRoute) return '/';
+      if (isLoggedIn && (isAuthRoute || state.matchedLocation == '/')) return '/shell';
 
       return null;
     },
@@ -155,6 +156,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Protected routes (authentication required)
+      GoRoute(
+        path: '/shell',
+        name: 'shell',
+        builder: (context, state) => const MainShell(),
+      ),
       GoRoute(
         path: '/',
         name: 'home',

@@ -138,9 +138,11 @@ void main() {
 
       await container.read(authStateProvider.future);
 
+      // AuthNotifier rethrows after setting AsyncError — catch expected
       await container
           .read(authStateProvider.notifier)
-          .login('test@flux.test', 'wrong');
+          .login('test@flux.test', 'wrong')
+          .catchError((_) => null);
 
       final authState = container.read(authStateProvider);
       expect(authState.hasError, isTrue);
