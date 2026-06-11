@@ -212,7 +212,7 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
   Future<void> resendVerification(String email) async {
     state = state.copyWith(isSubmitting: true);
     try {
-      await _apiService.forgotPassword(email);
+      await _apiService.resendVerification(email);
       state = state.copyWith(isSubmitting: false, generalError: null);
     } catch (_) {
       state = state.copyWith(

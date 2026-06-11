@@ -98,6 +98,14 @@ class AuthApiService {
     }
   }
 
+  Future<void> resendVerification(String email) async {
+    try {
+      await _dio.post('/auth/resend-verification', data: {'email': email});
+    } on DioException catch (e) {
+      throw e.error ?? const ApiException(message: 'Failed to resend verification');
+    }
+  }
+
   Future<void> resetPassword(String token, String password) async {
     try {
       await _dio.post('/auth/reset-password', data: {
