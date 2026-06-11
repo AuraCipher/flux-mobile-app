@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/auth_storage.dart';
 import '../../../core/network/api_exception.dart';
 import 'auth_provider.dart';
+import 'auth_repository.dart';
 
 class LoginFormState {
   final String login;
@@ -105,6 +106,13 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
 
       state = state.copyWith(isSubmitting: false);
       return true;
+    } on AuthException catch (e) {
+      state = state.copyWith(
+        isSubmitting: false,
+        generalError: e.message,
+        verificationRequired: e.code == 'VERIFICATION_REQUIRED',
+      );
+      return false;
     } on ApiException catch (e) {
       final mapped = _mapError(e);
       state = state.copyWith(
