@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/colors.dart';
+import '../shared/widgets/offline_banner.dart';
 import '../features/home/tabs/home_tab.dart';
 import '../features/home/tabs/ai_tab.dart';
 import '../features/home/tabs/search_tab.dart';
@@ -51,9 +52,16 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
         ),
       ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _tabs,
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: IndexedStack(
+              index: _currentIndex,
+              children: _tabs,
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,

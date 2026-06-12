@@ -20,7 +20,7 @@ class AuthRepository {
       final data = response.data['data'] as Map<String, dynamic>;
       return AuthLoginResult(
         accessToken: data['accessToken'] as String,
-        refreshToken: _extractRefreshToken(response) ?? '',
+        refreshToken: data['refreshToken'] as String? ?? _extractRefreshToken(response) ?? '',
         user: data['user'] as Map<String, dynamic>,
       );
     }
@@ -43,7 +43,7 @@ class AuthRepository {
       final data = response.data['data'] as Map<String, dynamic>;
       return AuthRefreshResult(
         accessToken: data['accessToken'] as String,
-        refreshToken: _extractRefreshToken(response) ?? refreshToken,
+        refreshToken: data['refreshToken'] as String? ?? _extractRefreshToken(response) ?? refreshToken,
       );
     }
 

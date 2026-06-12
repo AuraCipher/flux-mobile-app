@@ -8,6 +8,7 @@ sealed class AuthState with _$AuthState {
   const factory AuthState.initial() = AuthStateInitial;
 
   /// User is authenticated with tokens and profile data.
+  /// [isStale] is true when showing cached data before background refresh completes.
   const factory AuthState.authenticated({
     required String accessToken,
     required String userId,
@@ -15,6 +16,7 @@ sealed class AuthState with _$AuthState {
     required String username,
     String? displayName,
     String? avatarUrl,
+    @Default(false) bool isStale,
   }) = AuthStateAuthenticated;
 
   /// User is not authenticated. Optional [error] message.

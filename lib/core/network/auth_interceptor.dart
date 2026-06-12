@@ -95,7 +95,21 @@ class AuthInterceptor extends InterceptorsWrapper {
           return handler.next(err);
         }
       });
-    } catch (_) {
+    } catch (e) {
+      // Network errors (connection lost, timeout) — don't invalidate auth.
+      // The user stays in cached state with an offline banner.
+      if (e is DioException) {
+        switch (e.type) {
+          case DioExceptionType.connectionError:
+          case DioExceptionType.connectionTimeout:
+          case DioExceptionType.sendTimeout:
+          case DioExceptionType.receiveTimeout:
+            return handler.next(err);
+          default:
+            break;
+        }
+      }
+      // All other errors — definitive auth failure
       _onRefreshFailed();
       return handler.next(err);
     }
@@ -114,11 +128,15 @@ class AuthInterceptor extends InterceptorsWrapper {
   }
 
   String? _extractRefreshTokenFromResponse(Response response) {
+    // Body is reliable on all platforms (mobile + web). Cookie is web-only.
+    final bodyToken = response.data?['data']?['refreshToken'] as String?;
+    if (bodyToken != null) return bodyToken;
+
     final setCookie = response.headers.value('set-cookie');
     if (setCookie != null) {
       final match = RegExp(r'refreshToken=([^;]+)').firstMatch(setCookie);
       if (match != null) return match.group(1);
     }
-    return response.data?['data']?['refreshToken'] as String?;
+    return null;
   }
 }
