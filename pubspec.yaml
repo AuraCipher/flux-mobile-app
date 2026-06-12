@@ -52,6 +52,7 @@ flutter:
     - assets/images/logo.png
     - assets/images/logo2.png
     - assets/images/logo4.png
+    - assets/images/logo4-transparent.png
     - assets/images/white-bgless.png
     - assets/images/icon_bg_gradient.png
 
@@ -60,8 +61,8 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/images/logo4.png"
 
-  # Android adaptive icon
-  adaptive_icon_background: "assets/images/icon_bg_gradient.png"
+  # Android adaptive icon — black bg, logo4 as-is (original look)
+  adaptive_icon_background: "#000000"
   adaptive_icon_foreground: "assets/images/logo4.png"
 
   # iOS — no adaptive, just the image on dark background
