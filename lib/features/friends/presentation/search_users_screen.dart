@@ -6,7 +6,9 @@ import '../services/friend_api_service.dart';
 import '../../../core/network/api_exception.dart';
 
 class SearchUsersScreen extends ConsumerStatefulWidget {
-  const SearchUsersScreen({super.key});
+  final bool embeddedInTab;
+
+  const SearchUsersScreen({super.key, this.embeddedInTab = false});
 
   @override
   ConsumerState<SearchUsersScreen> createState() => _SearchUsersScreenState();
@@ -41,6 +43,37 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
   Widget build(BuildContext context) {
     final query = _searchController.text;
 
+    // Content: search bar + results
+    final content = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: TextField(
+            controller: _searchController,
+            autofocus: !widget.embeddedInTab,
+            decoration: InputDecoration(
+              hintText: 'Search by username...',
+              hintStyle: const TextStyle(color: Color(0xFF5C5C5C)),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF5C5C5C)),
+              filled: true,
+              fillColor: const Color(0xFF1C1C1E),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            ),
+            style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Expanded(child: _buildResults(query)),
+      ],
+    );
+
+    if (widget.embeddedInTab) return content;
+
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
@@ -60,85 +93,56 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search by username...',
-                hintStyle: const TextStyle(color: Color(0xFF5C5C5C)),
-                prefixIcon:
-                    const Icon(Icons.search, color: Color(0xFF5C5C5C)),
-                filled: true,
-                fillColor: const Color(0xFF1C1C1E),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              ),
-              style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
+      body: content,
+    );
+  }
 
-          // Results or status
-          Expanded(
-            child: query.trim().isEmpty
-                ? const Center(
-                    child: Text(
-                      'Type a username to search',
-                      style: TextStyle(color: Color(0xFF5C5C5C)),
-                    ),
-                  )
-                : ref.watch(searchResultsProvider(query)).when(
-                      loading: () => const Center(
-                        child: CircularProgressIndicator(
-                            color: Color(0xFF0095F6)),
-                      ),
-                      error: (err, _) => Center(
-                        child: Text(
-                          err is ApiException
-                              ? err.message
-                              : 'Search failed',
-                          style: const TextStyle(color: Color(0xFFFF3040)),
-                        ),
-                      ),
-                      data: (results) {
-                        if (results.isEmpty) {
-                          return const Center(
-                            child: Text(
-                              'No users found',
-                              style: TextStyle(color: Color(0xFF5C5C5C)),
-                            ),
-                          );
-                        }
-                        return ListView.separated(
-                          padding: const EdgeInsets.only(top: 8),
-                          itemCount: results.length,
-                          separatorBuilder: (_, __) => const Divider(
-                            color: Color(0xFF1C1C1E),
-                            height: 1,
-                            indent: 72,
-                          ),
-                          itemBuilder: (context, index) {
-                            final user = results[index];
-                            return _UserResultTile(
-                              user: user,
-                              onSendRequest: () => _sendRequest(user.id),
-                            );
-                          },
-                        );
-                      },
-                    ),
-          ),
-        ],
+  Widget _buildResults(String query) {
+    if (query.trim().isEmpty) {
+      return const Center(
+        child: Text(
+          'Type a username to search',
+          style: TextStyle(color: Color(0xFF5C5C5C)),
+        ),
+      );
+    }
+
+    return ref.watch(searchResultsProvider(query)).when(
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: Color(0xFF0095F6)),
       ),
+      error: (err, _) => Center(
+        child: Text(
+          err is ApiException ? err.message : 'Search failed',
+          style: const TextStyle(color: Color(0xFFFF3040)),
+        ),
+      ),
+      data: (results) {
+        if (results.isEmpty) {
+          return const Center(
+            child: Text(
+              'No users found',
+              style: TextStyle(color: Color(0xFF5C5C5C)),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.only(top: 8),
+          itemCount: results.length,
+          separatorBuilder: (_, __) => const Divider(
+            color: Color(0xFF1C1C1E),
+            height: 1,
+            indent: 72,
+          ),
+          itemBuilder: (context, index) {
+            final user = results[index];
+            return _UserResultTile(
+              user: user,
+              onSendRequest: () => _sendRequest(user.id),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -160,7 +164,6 @@ class _UserResultTile extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          // Avatar circle
           CircleAvatar(
             radius: 22,
             backgroundColor: const Color(0xFF0095F6),
@@ -174,7 +177,6 @@ class _UserResultTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-          // Name
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,7 +199,6 @@ class _UserResultTile extends ConsumerWidget {
               ],
             ),
           ),
-          // Action button
           _ActionButton(
             state: actionState,
             onPressed: onSendRequest,
@@ -226,7 +227,7 @@ class _ActionButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Text(
-              'Add Friend',
+              'Add friend',
               style: TextStyle(
                 color: Color(0xFF0095F6),
                 fontSize: 13,

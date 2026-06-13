@@ -11,7 +11,6 @@ import '../features/auth/presentation/password/reset_password_screen.dart';
 import '../features/auth/presentation/profile/profile_screen.dart';
 import '../features/auth/presentation/profile/edit_profile_screen.dart';
 import '../features/auth/presentation/profile/change_password_screen.dart';
-import '../features/home/presentation/home_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/friends/presentation/search_users_screen.dart';
 import '../features/friends/presentation/incoming_requests_screen.dart';
@@ -103,7 +102,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/shell',
     redirect: (context, state) {
       // Handle deep link: flux://app?verified=true
       if (state.uri.queryParameters['verified'] == 'true') {
@@ -120,7 +119,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 
-      if (isLoggedIn && (isAuthRoute || state.matchedLocation == '/')) return '/shell';
+      if (isLoggedIn && isAuthRoute) return '/shell';
 
       return null;
     },
@@ -179,11 +178,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/friend-requests',
         name: 'friendRequests',
         builder: (context, state) => const IncomingRequestsScreen(),
-      ),
-      GoRoute(
-        path: '/',
-        name: 'home',
-        builder: (context, state) => const HomePage(),
       ),
       GoRoute(
         path: '/profile',
