@@ -12,6 +12,7 @@ import '../features/auth/presentation/profile/profile_screen.dart';
 import '../features/auth/presentation/profile/edit_profile_screen.dart';
 import '../features/auth/presentation/profile/change_password_screen.dart';
 import '../features/home/presentation/home_page.dart';
+import '../features/notifications/presentation/notifications_page.dart';
 import 'main_shell.dart';
 
 /// Placeholder screen widget for auth flows not yet built.
@@ -160,6 +161,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/shell',
         name: 'shell',
         builder: (context, state) => const MainShell(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        name: 'notifications',
+        builder: (context, state) => const NotificationsPage(),
       ),
       GoRoute(
         path: '/',

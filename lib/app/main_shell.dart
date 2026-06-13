@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../app/colors.dart';
 import '../shared/widgets/offline_banner.dart';
 import '../features/home/tabs/home_tab.dart';
@@ -51,6 +52,46 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
           ),
         ),
+        actions: [
+          // Notification heart icon with badge
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                icon: const Icon(
+                  Icons.favorite_border,
+                  color: Color(0xFFF5F5F5),
+                  size: 26,
+                ),
+                onPressed: () => context.pushNamed('notifications'),
+              ),
+              // Unread badge
+              Positioned(
+                right: 6,
+                top: 4,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFF3040),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: Text(
+                      '3',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: [
