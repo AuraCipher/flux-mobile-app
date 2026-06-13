@@ -113,7 +113,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
 
-      if (isInitializing) return null;
+      // Still loading — don't redirect yet (prevents login flash)
+      if (isInitializing || authState.isLoading) return null;
 
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 

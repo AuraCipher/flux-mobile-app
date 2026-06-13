@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 import 'auth_state.dart';
 import 'auth_repository.dart';
 import '../../../core/storage/auth_storage.dart';
@@ -70,8 +71,25 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       );
     } catch (e, _) {
       // Network errors — stay in cached state, don't log out
+      // ApiException can be direct (e.g. from repository) or wrapped
+      // inside DioException.error (via ErrorInterceptor)
+      ApiException? apiError;
       if (e is ApiException) {
-        if (e.statusCode == 401) {
+        apiError = e;
+      } else if (e is DioException && e.error is ApiException) {
+        apiError = e.error as ApiException;
+      } else if (e is DioException) {
+        // Raw DioException — check response status directly
+        final statusCode = e.response?.statusCode;
+        if (statusCode == 401) {
+          await ref.read(authStorageProvider).clearSession();
+          state = AsyncData(const AuthState.unauthenticated());
+          return;
+        }
+      }
+
+      if (apiError != null) {
+        if (apiError.statusCode == 401) {
           // Definitive rejection — token revoked or invalid
           await ref.read(authStorageProvider).clearSession();
           state = AsyncData(const AuthState.unauthenticated());
