@@ -19,6 +19,13 @@ final pendingRequestsProvider =
   return service.getPendingRequests();
 });
 
+/// Confirmed friends list — refreshed on each screen open
+final friendsListProvider =
+    FutureProvider.autoDispose<List<FriendResult>>((ref) async {
+  final service = ref.watch(friendApiServiceProvider);
+  return service.getFriends();
+});
+
 /// Action state for sending/accepting/declining requests
 final friendActionProvider =
     StateProvider.family<FriendActionState, String>(

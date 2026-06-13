@@ -159,6 +159,46 @@ class FriendApiService {
       throw e.error ?? const ApiException(message: 'Failed to cancel request');
     }
   }
+
+  /// List confirmed friends
+  Future<List<FriendResult>> getFriends() async {
+    try {
+      final response = await _dio.get('/api/friends');
+      final data = response.data['data'] as List<dynamic>;
+      return data
+          .map((e) => FriendResult.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw e.error ?? const ApiException(message: 'Failed to load friends');
+    }
+  }
+
+  /// Unfriend a user
+  Future<void> unfriend(String friendId) async {
+    try {
+      await _dio.delete('/api/friends/$friendId');
+    } on DioException catch (e) {
+      throw e.error ?? const ApiException(message: 'Failed to unfriend');
+    }
+  }
+
+  /// Block a user
+  Future<void> blockUser(String userId) async {
+    try {
+      await _dio.post('/api/friends/block', data: {'userId': userId});
+    } on DioException catch (e) {
+      throw e.error ?? const ApiException(message: 'Failed to block user');
+    }
+  }
+
+  /// Unblock a user
+  Future<void> unblockUser(String userId) async {
+    try {
+      await _dio.post('/api/friends/unblock', data: {'userId': userId});
+    } on DioException catch (e) {
+      throw e.error ?? const ApiException(message: 'Failed to unblock user');
+    }
+  }
 }
 
 final friendApiServiceProvider = Provider<FriendApiService>((ref) {
