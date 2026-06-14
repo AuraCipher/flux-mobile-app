@@ -72,7 +72,12 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
       ],
     );
 
-    if (widget.embeddedInTab) return content;
+    if (widget.embeddedInTab) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF000000),
+        body: content,
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
