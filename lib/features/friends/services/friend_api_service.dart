@@ -3,18 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 
-/// A search result user from GET /api/users/search
 class SearchUserResult {
   final String id;
   final String username;
   final String? displayName;
   final String? avatarUrl;
+  final String? requestStatus;
+  final String? pendingRequestId;
 
   const SearchUserResult({
     required this.id,
     required this.username,
     this.displayName,
     this.avatarUrl,
+    this.requestStatus,
+    this.pendingRequestId,
   });
 
   factory SearchUserResult.fromJson(Map<String, dynamic> json) {
@@ -23,11 +26,12 @@ class SearchUserResult {
       username: json['username'] as String,
       displayName: json['displayName'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
+      requestStatus: json['requestStatus'] as String?,
+      pendingRequestId: json['pendingRequestId'] as String?,
     );
   }
 }
 
-/// A pending friend request from GET /api/friends/requests/pending
 class PendingRequest {
   final String id;
   final String senderId;
@@ -57,7 +61,6 @@ class PendingRequest {
   }
 }
 
-/// A confirmed friend from GET /api/friends
 class FriendResult {
   final String id;
   final String? friendId;
@@ -93,7 +96,6 @@ class FriendApiService {
 
   FriendApiService(this._dio);
 
-  /// Search users by username prefix
   Future<List<SearchUserResult>> searchUsers(String query) async {
     try {
       final response = await _dio.get(
@@ -109,7 +111,6 @@ class FriendApiService {
     }
   }
 
-  /// Send a friend request to a user
   Future<void> sendRequest(String receiverId) async {
     try {
       await _dio.post('/api/friends/requests/send', data: {
@@ -120,7 +121,6 @@ class FriendApiService {
     }
   }
 
-  /// List incoming pending friend requests
   Future<List<PendingRequest>> getPendingRequests() async {
     try {
       final response = await _dio.get('/api/friends/requests/pending');
@@ -133,7 +133,6 @@ class FriendApiService {
     }
   }
 
-  /// Accept an incoming friend request
   Future<void> acceptRequest(String requestId) async {
     try {
       await _dio.post('/api/friends/requests/$requestId/accept');
@@ -142,7 +141,6 @@ class FriendApiService {
     }
   }
 
-  /// Decline an incoming friend request
   Future<void> declineRequest(String requestId) async {
     try {
       await _dio.post('/api/friends/requests/$requestId/decline');
@@ -151,7 +149,6 @@ class FriendApiService {
     }
   }
 
-  /// Cancel a sent friend request
   Future<void> cancelRequest(String requestId) async {
     try {
       await _dio.post('/api/friends/requests/$requestId/cancel');
@@ -160,7 +157,6 @@ class FriendApiService {
     }
   }
 
-  /// List confirmed friends
   Future<List<FriendResult>> getFriends() async {
     try {
       final response = await _dio.get('/api/friends');
@@ -173,7 +169,6 @@ class FriendApiService {
     }
   }
 
-  /// Unfriend a user
   Future<void> unfriend(String friendId) async {
     try {
       await _dio.delete('/api/friends/$friendId');
@@ -182,7 +177,6 @@ class FriendApiService {
     }
   }
 
-  /// Block a user
   Future<void> blockUser(String userId) async {
     try {
       await _dio.post('/api/friends/block', data: {'userId': userId});
@@ -191,7 +185,6 @@ class FriendApiService {
     }
   }
 
-  /// Unblock a user
   Future<void> unblockUser(String userId) async {
     try {
       await _dio.post('/api/friends/unblock', data: {'userId': userId});
