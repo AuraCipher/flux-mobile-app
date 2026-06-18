@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../app/colors.dart';
 import '../../../app/spacing.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -44,6 +45,26 @@ class ProfileTab extends ConsumerWidget {
             style: const TextStyle(color: FluxColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: Spacing.xl),
+          GestureDetector(
+            onTap: () => context.pushNamed('profile'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1C1C),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: FluxColors.borderDark),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.edit_outlined, color: FluxColors.accent, size: 20),
+                  SizedBox(width: 8),
+                  Text('Profile Settings', style: TextStyle(color: FluxColors.accent, fontSize: 14, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           GestureDetector(
             onTap: () => ref.read(authStateProvider.notifier).logout(),
             child: Container(

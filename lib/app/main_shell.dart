@@ -9,6 +9,9 @@ import '../features/home/tabs/search_tab.dart';
 import '../features/home/tabs/ax_tab.dart';
 import '../features/home/tabs/profile_tab.dart';
 
+// Placeholder until notification system is built (Phase 08)
+final unreadNotificationsProvider = Provider<int>((ref) => 0);
+
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -29,6 +32,8 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final unreadCount = ref.watch(unreadNotificationsProvider);
+
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
@@ -53,7 +58,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
         ),
         actions: [
-          // Notification heart icon with badge
+          // Notification heart icon with optional badge
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -65,29 +70,29 @@ class _MainShellState extends ConsumerState<MainShell> {
                 ),
                 onPressed: () => context.pushNamed('notifications'),
               ),
-              // Unread badge
-              Positioned(
-                right: 6,
-                top: 4,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFF3040),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Text(
-                      '3',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+              if (unreadCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 4,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFF3040),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        unreadCount.toString(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(width: 4),

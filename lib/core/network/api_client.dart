@@ -9,9 +9,14 @@ import 'error_interceptor.dart';
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(
     BaseOptions(
+      // Set API_BASE_URL via --dart-define:
+      //   Android emulator: http://10.0.2.2:3000 (default)
+      //   iOS simulator:    http://localhost:3000
+      //   Physical device:  http://<your-local-ip>:3000
+      //   Production:       https://api.flux.app
       baseUrl: const String.fromEnvironment(
         'API_BASE_URL',
-        defaultValue: 'http://192.168.0.107:3000',
+        defaultValue: 'http://10.0.2.2:3000',
       ),
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 15),

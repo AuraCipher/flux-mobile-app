@@ -210,6 +210,18 @@ void _showFriendOptions(
               _confirmUnfriend(context, ref, friend);
             },
           ),
+          // Block option
+          ListTile(
+            leading: const Icon(Icons.block, color: Color(0xFFA8A8A8)),
+            title: const Text(
+              'Block',
+              style: TextStyle(color: Color(0xFFA8A8A8)),
+            ),
+            onTap: () {
+              Navigator.pop(ctx);
+              _confirmBlock(context, ref, friend);
+            },
+          ),
           const SizedBox(height: 8),
         ],
       ),
@@ -260,6 +272,57 @@ void _confirmUnfriend(
           },
           child: const Text('Unfriend',
               style: TextStyle(color: Color(0xFFFF3040))),
+        ),
+      ],
+    ),
+  );
+}
+
+void _confirmBlock(
+    BuildContext context, WidgetRef ref, FriendResult friend) {
+  if (friend.friendId == null) return;
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: const Color(0xFF1C1C1E),
+      title: Text(
+        'Block ${friend.displayName ?? friend.username ?? 'this user'}?',
+        style: const TextStyle(color: Color(0xFFF5F5F5)),
+      ),
+      content: const Text(
+        "They won't be able to send you friend requests or messages.",
+        style: TextStyle(color: Color(0xFFA8A8A8)),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel',
+              style: TextStyle(color: Color(0xFFA8A8A8))),
+        ),
+        TextButton(
+          onPressed: () async {
+            Navigator.pop(ctx);
+            try {
+              await ref.read(friendApiServiceProvider).blockUser(friend.friendId!);
+              ref.invalidate(friendsListProvider);
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      e is ApiException
+                          ? e.message
+                          : 'Failed to block user',
+                    ),
+                    backgroundColor: const Color(0xFFFF3040),
+                  ),
+                );
+              }
+            }
+          },
+          child: const Text('Block',
+              style: TextStyle(color: Color(0xFFA8A8A8))),
         ),
       ],
     ),

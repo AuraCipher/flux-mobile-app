@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,9 +17,12 @@ class SearchUsersScreen extends ConsumerStatefulWidget {
 
 class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
   final _searchController = TextEditingController();
+  Timer? _debounce;
+  String _debouncedQuery = '';
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -45,7 +49,7 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _searchController.text;
+    final query = _debouncedQuery;
 
     // Content: search bar + results
     final content = Column(
@@ -69,7 +73,14 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
                   const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             ),
             style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
-            onChanged: (_) => setState(() {}),
+            onChanged: (value) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 350), () {
+                if (mounted) {
+                  setState(() => _debouncedQuery = value);
+                }
+              });
+            },
           ),
         ),
         Expanded(child: _buildResults(query)),
