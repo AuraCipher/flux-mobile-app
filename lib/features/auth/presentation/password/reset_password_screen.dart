@@ -26,6 +26,13 @@ class ResetPasswordScreen extends ConsumerWidget {
     return AuthScaffold(
       title: 'Set New Password',
       subtitle: 'Enter the reset token from your email and choose a new password',
+      bottomWidget: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: TextButton(
+          onPressed: () => notifier.goBackToEmail(),
+          child: const Text('Request new link'),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -93,13 +100,6 @@ class ResetPasswordScreen extends ConsumerWidget {
             onTap: () => notifier.submitReset(),
           ),
         ],
-      ),
-      bottomWidget: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: TextButton(
-          onPressed: () => notifier.goBackToEmail(),
-          child: const Text('Request new link'),
-        ),
       ),
     );
   }

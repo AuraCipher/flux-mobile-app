@@ -49,11 +49,11 @@ class AuthScaffold extends StatelessWidget {
                         const SizedBox(height: Spacing.xxl),
                         Text(
                           title,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontFamily: 'Urbanist',
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFFF5F5F5),
+                            color: Color(0xFFF5F5F5),
                             letterSpacing: -0.3,
                           ),
                           textAlign: TextAlign.center,
@@ -103,7 +103,7 @@ class _LogoMark extends StatelessWidget {
           end: Alignment.topRight,
           colors: FluxColors.gradient,
         ).createShader(bounds),
-        child: Text(
+        child: const Text(
           'flux',
           style: TextStyle(
             fontFamily: 'PlusJakartaSans',

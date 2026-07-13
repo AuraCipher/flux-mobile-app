@@ -22,36 +22,36 @@ class _Notification {
 
 /// Mock notifications for UI preview.
 final _mockNotifications = [
-  _Notification(
+  const _Notification(
     title: 'hassan started following you',
     subtitle: '',
     time: '2m',
     icon: Icons.person_add,
-    iconColor: const Color(0xFF0095F6),
+    iconColor: Color(0xFF0095F6),
   ),
-  _Notification(
+  const _Notification(
     title: 'sarah_ahmed',
     subtitle: 'liked your message: "😂 fr"',
     time: '15m',
     icon: Icons.favorite,
     iconColor: Colors.redAccent,
   ),
-  _Notification(
+  const _Notification(
     title: 'New message from ali_khan',
     subtitle: 'bro you coming tonight?',
     time: '1h',
     icon: Icons.chat_bubble_outline,
-    iconColor: const Color(0xFF0095F6),
+    iconColor: Color(0xFF0095F6),
     isUnread: true,
   ),
-  _Notification(
+  const _Notification(
     title: 'zain_raza',
     subtitle: 'replied to your story',
     time: '2h',
     icon: Icons.reply,
-    iconColor: const Color(0xFF0095F6),
+    iconColor: Color(0xFF0095F6),
   ),
-  _Notification(
+  const _Notification(
     title: 'Weekly Recap',
     subtitle: '45 new messages, 12 new followers this week',
     time: '1d',
@@ -59,15 +59,15 @@ final _mockNotifications = [
     iconColor: Colors.greenAccent,
     isUnread: false,
   ),
-  _Notification(
+  const _Notification(
     title: 'fatima_22 mentioned you',
     subtitle: 'in group "Project Discussion"',
     time: '2d',
     icon: Icons.alternate_email,
-    iconColor: const Color(0xFF0095F6),
+    iconColor: Color(0xFF0095F6),
     isUnread: false,
   ),
-  _Notification(
+  const _Notification(
     title: 'usman_99',
     subtitle: 'accepted your friend request',
     time: '3d',

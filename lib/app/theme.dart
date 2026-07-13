@@ -115,7 +115,7 @@ class FluxTheme {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       hintStyle: TextStyle(color: labelColor, fontSize: 14),
       labelStyle: TextStyle(color: labelColor, fontSize: 14),
-      floatingLabelStyle: TextStyle(color: accent, fontSize: 12),
+      floatingLabelStyle: const TextStyle(color: accent, fontSize: 12),
 
       // Flat border with slight radius — Instagram style
       border: OutlineInputBorder(
@@ -299,7 +299,7 @@ class FluxTheme {
         fontWeight: FontWeight.w500,
         color: isDark ? textPrimary : textLight,
       ),
-      subtitleTextStyle: TextStyle(
+      subtitleTextStyle: const TextStyle(
         fontSize: 13,
         color: textSecondary,
       ),
@@ -320,7 +320,7 @@ class FluxTheme {
         fontWeight: FontWeight.w600,
         color: isDark ? textPrimary : textLight,
       ),
-      contentTextStyle: TextStyle(
+      contentTextStyle: const TextStyle(
         fontSize: 14,
         color: textSecondary,
         height: 1.5,

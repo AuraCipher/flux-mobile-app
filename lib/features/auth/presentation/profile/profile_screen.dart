@@ -128,9 +128,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _showDeleteDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
-      builder: (ctx) => ProviderScope(
+      builder: (ctx) => const ProviderScope(
         overrides: [],
-        child: const _DeleteAccountDialog(),
+        child: _DeleteAccountDialog(),
       ),
     );
   }

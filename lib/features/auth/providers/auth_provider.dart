@@ -83,7 +83,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         final statusCode = e.response?.statusCode;
         if (statusCode == 401) {
           await ref.read(authStorageProvider).clearSession();
-          state = AsyncData(const AuthState.unauthenticated());
+          state = const AsyncData(AuthState.unauthenticated());
           return;
         }
       }
@@ -92,7 +92,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         if (apiError.statusCode == 401) {
           // Definitive rejection — token revoked or invalid
           await ref.read(authStorageProvider).clearSession();
-          state = AsyncData(const AuthState.unauthenticated());
+          state = const AsyncData(AuthState.unauthenticated());
           return;
         }
         // Other API errors (rate limited, server error, timeout) — stay cached
@@ -102,7 +102,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       if (e is AuthException && e.code == 'NO_REFRESH_TOKEN') {
         // No stored refresh token — can't refresh
         await ref.read(authStorageProvider).clearSession();
-        state = AsyncData(const AuthState.unauthenticated());
+        state = const AsyncData(AuthState.unauthenticated());
         return;
       }
 

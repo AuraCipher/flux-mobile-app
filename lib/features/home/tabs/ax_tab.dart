@@ -6,13 +6,13 @@ class AxTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return const Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.smart_toy_outlined, size: 64, color: FluxColors.textSecondary),
-          const SizedBox(height: 16),
-          const Text(
+          Icon(Icons.smart_toy_outlined, size: 64, color: FluxColors.textSecondary),
+          SizedBox(height: 16),
+          Text(
             'Ax',
             style: TextStyle(color: FluxColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w600),
           ),

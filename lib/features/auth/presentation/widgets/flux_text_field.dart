@@ -77,11 +77,11 @@ class _FluxTextFieldState extends State<FluxTextField> {
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
-                borderSide: BorderSide(color: FluxColors.borderDark, width: 1),
+                borderSide: const BorderSide(color: FluxColors.borderDark, width: 1),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
-                borderSide: BorderSide(
+                borderSide: const BorderSide(
                   color: FluxColors.textSecondary,
                   width: 1.5,
                 ),

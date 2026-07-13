@@ -21,9 +21,6 @@ class ForgotPasswordScreen extends ConsumerWidget {
       subtitle: state.step == PasswordResetStep.sent
           ? 'Check your email'
           : 'Enter your email to receive a reset link',
-      child: state.step == PasswordResetStep.sent
-          ? _SentState(email: state.email)
-          : _EmailForm(state: state, notifier: notifier),
       bottomWidget: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: TextButton(
@@ -31,6 +28,9 @@ class ForgotPasswordScreen extends ConsumerWidget {
           child: const Text('Back to Login'),
         ),
       ),
+      child: state.step == PasswordResetStep.sent
+          ? _SentState(email: state.email)
+          : _EmailForm(state: state, notifier: notifier),
     );
   }
 }
@@ -122,10 +122,10 @@ class _SentState extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Spacing.sm),
-        Text(
+        const Text(
           'If an account exists for',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: FluxColors.textSecondary, fontSize: 14),
+          style: TextStyle(color: FluxColors.textSecondary, fontSize: 14),
         ),
         Text(
           email,

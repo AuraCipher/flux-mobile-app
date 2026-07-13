@@ -46,7 +46,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     } on ApiException catch (e) {
       state = ProfileState(isLoading: false, error: e.message);
     } catch (_) {
-      state = ProfileState(
+      state = const ProfileState(
         isLoading: false,
         error: 'Failed to load profile. Please try again.',
       );

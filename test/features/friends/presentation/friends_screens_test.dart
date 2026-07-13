@@ -50,7 +50,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            searchResultsProvider.overrideWithProvider(delayedProvider),
+            searchResultsProvider.overrideWithProvider(delayedProvider.call),
           ],
           child: const MaterialApp(
             home: SearchUsersScreen(embeddedInTab: true),
@@ -67,10 +67,10 @@ void main() {
 
     testWidgets('4. renders result list with avatar and name', (tester) async {
       final results = [
-        SearchUserResult(
+        const SearchUserResult(
           id: '1', username: 'john', displayName: 'John Doe',
         ),
-        SearchUserResult(
+        const SearchUserResult(
           id: '2', username: 'jane', displayName: 'Jane Doe',
         ),
       ];
@@ -98,7 +98,7 @@ void main() {
 
     testWidgets('5. shows Add friend button on results', (tester) async {
       when(() => mockApi.searchUsers('john')).thenAnswer(
-        (_) async => [SearchUserResult(id: '1', username: 'john', displayName: 'John')],
+        (_) async => [const SearchUserResult(id: '1', username: 'john', displayName: 'John')],
       );
 
       await tester.pumpWidget(
