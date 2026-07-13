@@ -29,12 +29,33 @@ class GroupInfoScreen extends ConsumerWidget {
         actions: [
           groupAsync.whenOrNull(
             data: (group) => group.canManage
-                ? IconButton(
-                    icon: const Icon(Icons.edit_outlined, color: Color(0xFFF5F5F5)),
-                    onPressed: () => _showEditGroupDialog(context, ref, group),
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Invite people button
+                      IconButton(
+                        icon: const Icon(Icons.person_add_outlined, color: Color(0xFF0095F6)),
+                        tooltip: 'Invite People',
+                        onPressed: () => context.pushNamed(
+                          'groupInvite',
+                          pathParameters: {'id': groupId},
+                          extra: {
+                            'groupName': group.name,
+                            'existingMemberIds':
+                                group.members.map((m) => m.userId).toSet(),
+                          },
+                        ),
+                      ),
+                      // Edit button
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, color: Color(0xFFF5F5F5)),
+                        onPressed: () => _showEditGroupDialog(context, ref, group),
+                      ),
+                    ],
                   )
                 : null,
-          ) ?? const SizedBox.shrink(),
+          ) ??
+              const SizedBox.shrink(),
         ],
       ),
       body: groupAsync.when(

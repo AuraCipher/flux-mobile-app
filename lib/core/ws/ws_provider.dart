@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../core/storage/auth_storage.dart';
+import '../../features/auth/providers/auth_repository.dart';
 
-// ─── WS Event ───────────────────────────────────────────────────────────────
+// ─── WS Event ────────────────────────────────────────────────────────────────
 
 class WsEvent {
   final String type;
@@ -16,12 +17,12 @@ class WsEvent {
   factory WsEvent.fromJson(Map<String, dynamic> json) {
     return WsEvent(
       type: json['type'] as String? ?? '',
-      payload: (json['payload'] as Map<String, dynamic>?) ?? {},
+      payload: (json['payload'] as Map<String, dynamic>?) ?? json,
     );
   }
 }
 
-// ─── WS State ───────────────────────────────────────────────────────────────
+// ─── WS State ────────────────────────────────────────────────────────────────
 
 enum WsStatus { disconnected, connecting, connected }
 
@@ -38,10 +39,15 @@ class WsNotifier extends Notifier<WsState> {
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
   Timer? _reconnectTimer;
+  Timer? _pingTimer;
   int _reconnectAttempts = 0;
   bool _disposed = false;
+  bool _intentionalDisconnect = false;
 
-  // Broadcast stream that other providers can listen to
+  // Whether we should re-auth vs just reconnect on next attempt
+  bool _needsReauth = false;
+
+  // Broadcast stream other providers can listen to
   final _eventController = StreamController<WsEvent>.broadcast();
   Stream<WsEvent> get events => _eventController.stream;
 
@@ -54,7 +60,10 @@ class WsNotifier extends Notifier<WsState> {
   WsState build() {
     ref.onDispose(() {
       _disposed = true;
-      _disconnect();
+      _intentionalDisconnect = true;
+      _closeChannel();
+      _pingTimer?.cancel();
+      _reconnectTimer?.cancel();
       _eventController.close();
     });
     return const WsState();
@@ -65,10 +74,17 @@ class WsNotifier extends Notifier<WsState> {
     if (state.status == WsStatus.connected || state.status == WsStatus.connecting) return;
 
     state = const WsState(status: WsStatus.connecting);
+    _intentionalDisconnect = false;
 
     try {
       final storage = ref.read(authStorageProvider);
-      final token = await storage.accessToken;
+      String? token = await storage.accessToken;
+
+      // If we need to re-auth (e.g. previous WS got 4401), refresh first
+      if (_needsReauth || token == null) {
+        token = await _refreshToken();
+        _needsReauth = false;
+      }
 
       if (token == null) {
         state = const WsState(status: WsStatus.disconnected, error: 'No auth token');
@@ -78,7 +94,6 @@ class WsNotifier extends Notifier<WsState> {
       final uri = Uri.parse('$_wsUrl?token=$token');
       _channel = WebSocketChannel.connect(uri);
 
-      // Wait for connection (timeout after 10s)
       await _channel!.ready.timeout(const Duration(seconds: 10));
 
       state = const WsState(status: WsStatus.connected);
@@ -90,18 +105,21 @@ class WsNotifier extends Notifier<WsState> {
         onDone: _onDone,
       );
 
+      _startPing();
       debugPrint('[WS] Connected');
     } catch (e) {
       debugPrint('[WS] Connection failed: $e');
       state = WsState(status: WsStatus.disconnected, error: e.toString());
-      _scheduleReconnect();
+      if (!_intentionalDisconnect) _scheduleReconnect();
     }
   }
 
   void disconnect() {
+    _intentionalDisconnect = true;
     _reconnectTimer?.cancel();
     _reconnectAttempts = 0;
-    _disconnect();
+    _pingTimer?.cancel();
+    _closeChannel();
   }
 
   void send(Map<String, dynamic> data) {
@@ -110,11 +128,25 @@ class WsNotifier extends Notifier<WsState> {
     }
   }
 
+  // ─── Internal ────────────────────────────────────────────────────────────
+
   void _onMessage(dynamic raw) {
     try {
       final data = jsonDecode(raw as String) as Map<String, dynamic>;
+      final type = data['type'] as String? ?? '';
+
+      // Server-side token-expired close signal
+      if (type == 'AUTH_EXPIRED') {
+        debugPrint('[WS] Token expired — will re-auth on reconnect');
+        _needsReauth = true;
+        _closeChannel();
+        _scheduleReconnect();
+        return;
+      }
+
+      if (type == 'PONG' || type == 'CONNECTED') return;
+
       final event = WsEvent.fromJson(data);
-      if (event.type == 'PONG' || event.type == 'CONNECTED') return;
       _eventController.add(event);
     } catch (e) {
       debugPrint('[WS] Parse error: $e');
@@ -124,19 +156,28 @@ class WsNotifier extends Notifier<WsState> {
   void _onError(dynamic error) {
     debugPrint('[WS] Error: $error');
     state = WsState(status: WsStatus.disconnected, error: error.toString());
-    _scheduleReconnect();
+    _pingTimer?.cancel();
+    if (!_intentionalDisconnect) _scheduleReconnect();
   }
 
   void _onDone() {
-    debugPrint('[WS] Disconnected');
-    if (!_disposed) {
-      state = const WsState(status: WsStatus.disconnected);
-      _scheduleReconnect();
+    debugPrint('[WS] Connection closed (closeCode: ${_channel?.closeCode})');
+    _pingTimer?.cancel();
+    if (_disposed || _intentionalDisconnect) return;
+
+    final closeCode = _channel?.closeCode;
+
+    // 4401 = custom code we emit on the server when JWT is expired/invalid
+    if (closeCode == 4401) {
+      debugPrint('[WS] 4401 — will refresh token before reconnecting');
+      _needsReauth = true;
     }
+
+    state = const WsState(status: WsStatus.disconnected);
+    _scheduleReconnect();
   }
 
-  void _disconnect() {
-    _reconnectTimer?.cancel();
+  void _closeChannel() {
     _subscription?.cancel();
     _channel?.sink.close();
     _channel = null;
@@ -145,21 +186,49 @@ class WsNotifier extends Notifier<WsState> {
   }
 
   void _scheduleReconnect() {
-    if (_disposed) return;
+    if (_disposed || _intentionalDisconnect) return;
     _reconnectTimer?.cancel();
-    // Exponential backoff: 2s, 4s, 8s, max 30s
-    final delay = Duration(seconds: (_reconnectAttempts < 5)
+    // Exponential backoff: 2s → 4s → 8s → 16s → 30s max
+    final secs = (_reconnectAttempts < 5)
         ? (2 << _reconnectAttempts).clamp(2, 30)
-        : 30);
+        : 30;
     _reconnectAttempts++;
-    debugPrint('[WS] Reconnecting in ${delay.inSeconds}s (attempt $_reconnectAttempts)');
-    _reconnectTimer = Timer(delay, connect);
+    debugPrint('[WS] Reconnecting in ${secs}s (attempt $_reconnectAttempts, needsReauth: $_needsReauth)');
+    _reconnectTimer = Timer(Duration(seconds: secs), connect);
+  }
+
+  /// Ping every 25s to keep connection alive through NAT/proxies
+  void _startPing() {
+    _pingTimer?.cancel();
+    _pingTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      send({'type': 'PING'});
+    });
+  }
+
+  /// Attempt to refresh the JWT using the stored refresh token.
+  /// Returns the new access token, or null if refresh failed.
+  Future<String?> _refreshToken() async {
+    try {
+      debugPrint('[WS] Refreshing token for re-auth...');
+      final repo = ref.read(authRepositoryProvider);
+      final storage = ref.read(authStorageProvider);
+      final result = await repo.refresh();
+      await storage.saveTokens(
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      );
+      debugPrint('[WS] Token refreshed successfully');
+      return result.accessToken;
+    } catch (e) {
+      debugPrint('[WS] Token refresh failed: $e');
+      return null;
+    }
   }
 }
 
 final wsProvider = NotifierProvider<WsNotifier, WsState>(WsNotifier.new);
 
-// Convenience provider to access the event stream
+// Convenience stream provider for WS events
 final wsEventsProvider = Provider<Stream<WsEvent>>((ref) {
   return ref.watch(wsProvider.notifier).events;
 });

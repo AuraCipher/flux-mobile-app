@@ -17,6 +17,7 @@ import '../features/friends/presentation/incoming_requests_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/groups/presentation/group_info_screen.dart';
 import '../features/groups/presentation/create_group_screen.dart';
+import '../features/groups/presentation/group_invite_screen.dart';
 import 'main_shell.dart';
 
 class _AuthPlaceholder extends StatelessWidget {
@@ -176,6 +177,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/groups/:id',
         name: 'groupInfo',
         builder: (_, state) => GroupInfoScreen(groupId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/groups/:id/invite',
+        name: 'groupInvite',
+        builder: (_, state) {
+          final extra = state.extra as Map<String, dynamic>? ?? {};
+          return GroupInviteScreen(
+            groupId: state.pathParameters['id']!,
+            groupName: extra['groupName'] as String? ?? 'Group',
+            existingMemberIds: (extra['existingMemberIds'] as Set<String>?) ?? {},
+          );
+        },
       ),
     ],
   );
