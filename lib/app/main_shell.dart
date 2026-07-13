@@ -8,9 +8,10 @@ import '../features/home/tabs/ai_tab.dart';
 import '../features/home/tabs/search_tab.dart';
 import '../features/home/tabs/ax_tab.dart';
 import '../features/home/tabs/profile_tab.dart';
+import '../features/notifications/presentation/notifications_page.dart' show unreadNotifCountProvider;
 
-// Placeholder until notification system is built (Phase 08)
-final unreadNotificationsProvider = Provider<int>((ref) => 0);
+// Expose the real unread count (from notifications API) for backward compat
+final unreadNotificationsProvider = Provider<int>((ref) => ref.watch(unreadNotifCountProvider));
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});

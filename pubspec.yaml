@@ -19,10 +19,16 @@ dependencies:
   freezed_annotation: ^2.4.1
   connectivity_plus: ^6.1.0
   cached_network_image: ^3.4.0
-  # ADD THESE:
-  google_fonts: ^6.2.1          # for DM Sans fallback on Android
-  shimmer: ^3.0.0               # skeleton loading (Instagram style)
-  flutter_animate: ^4.5.0       # smooth micro-animations
+  google_fonts: ^6.2.1
+  shimmer: ^3.0.0
+  flutter_animate: ^4.5.0
+  # Messaging & notifications
+  web_socket_channel: ^3.0.1
+  firebase_core: ^3.13.1
+  firebase_messaging: ^15.2.5
+  flutter_local_notifications: ^18.0.1
+  intl: ^0.19.0               # timestamp formatting
+
 
 dev_dependencies:
   flutter_test:

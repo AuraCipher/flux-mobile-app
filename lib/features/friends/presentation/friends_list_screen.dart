@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/friend_providers.dart';
 import '../services/friend_api_service.dart';
 import '../../../core/network/api_exception.dart';
+import '../../chat/providers/chat_providers.dart';
 
 class FriendsListScreen extends ConsumerWidget {
   final bool embeddedInTab;
@@ -197,6 +198,32 @@ void _showFriendOptions(
               ],
             ),
           ),
+        const Divider(color: Color(0xFF2C2C2E), height: 1),
+          // Message option
+          ListTile(
+            leading: const Icon(Icons.chat_bubble_outline, color: Color(0xFF0095F6)),
+            title: const Text('Send Message', style: TextStyle(color: Color(0xFFF5F5F5))),
+            onTap: () async {
+              Navigator.pop(ctx);
+              try {
+                final convId = await ref
+                    .read(conversationsProvider.notifier)
+                    .getOrCreateDm(friend.id);
+                if (context.mounted) {
+                  context.pushNamed('chat', pathParameters: {'id': convId});
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e is ApiException ? e.message : 'Failed to open chat'),
+                      backgroundColor: const Color(0xFFFF3040),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
           const Divider(color: Color(0xFF2C2C2E), height: 1),
           // Unfriend option
           ListTile(
@@ -364,6 +391,82 @@ class _FriendTile extends StatelessWidget {
       ),
       trailing: const Icon(Icons.more_horiz, color: Color(0xFF5C5C5C)),
       onTap: onTap,
+    );
+  }
+}
+
+// ─── FriendPickerList ─────────────────────────────────────────────────────────
+// Used by CreateGroupScreen to let user pick friends to add to a group
+
+class FriendPickerList extends ConsumerWidget {
+  final Set<String> selectedIds;
+  final void Function(String id, String name) onToggle;
+
+  const FriendPickerList({
+    super.key,
+    required this.selectedIds,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final friendsAsync = ref.watch(friendsListProvider);
+
+    return friendsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFF0095F6))),
+      error: (e, _) => Center(
+        child: Text(e.toString(), style: const TextStyle(color: Color(0xFF5C5C5C))),
+      ),
+      data: (friends) {
+        if (friends.isEmpty) {
+          return const Center(
+            child: Text(
+              'No friends to add yet',
+              style: TextStyle(color: Color(0xFF5C5C5C), fontSize: 14),
+            ),
+          );
+        }
+        return ListView.separated(
+          itemCount: friends.length,
+          separatorBuilder: (_, __) =>
+              const Divider(height: 1, color: Color(0xFF1C1C1C), indent: 72),
+          itemBuilder: (context, i) {
+            final f = friends[i];
+            final isSelected = selectedIds.contains(f.id);
+            final name = f.displayName ?? f.username ?? 'Unknown';
+            return ListTile(
+              leading: CircleAvatar(
+                radius: 22,
+                backgroundColor: const Color(0xFF0095F6),
+                child: Text(
+                  name[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
+              title: Text(name, style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 15)),
+              subtitle: Text('@${f.username ?? ''}',
+                  style: const TextStyle(color: Color(0xFF5C5C5C), fontSize: 12)),
+              trailing: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF0095F6) : Colors.transparent,
+                  border: Border.all(
+                    color: isSelected ? const Color(0xFF0095F6) : const Color(0xFF333333),
+                    width: 2,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: isSelected
+                    ? const Icon(Icons.check, color: Colors.white, size: 16)
+                    : null,
+              ),
+              onTap: () => onToggle(f.id, name),
+            );
+          },
+        );
+      },
     );
   }
 }

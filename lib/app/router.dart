@@ -14,12 +14,13 @@ import '../features/auth/presentation/profile/change_password_screen.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/friends/presentation/search_users_screen.dart';
 import '../features/friends/presentation/incoming_requests_screen.dart';
+import '../features/chat/presentation/chat_screen.dart';
+import '../features/groups/presentation/group_info_screen.dart';
+import '../features/groups/presentation/create_group_screen.dart';
 import 'main_shell.dart';
 
-/// Placeholder screen widget for auth flows not yet built.
 class _AuthPlaceholder extends StatelessWidget {
   final String label;
-
   const _AuthPlaceholder({required this.label});
 
   @override
@@ -33,10 +34,7 @@ class _AuthPlaceholder extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset(
-                  'assets/images/logo.png',
-                  height: 120,
-                ),
+                Image.asset('assets/images/logo.png', height: 120),
                 const SizedBox(height: 24),
                 Text(
                   label,
@@ -54,7 +52,6 @@ class _AuthPlaceholder extends StatelessWidget {
   }
 }
 
-/// Screen shown when user opens flux://app?verified=true deep link.
 class _VerifiedScreen extends StatelessWidget {
   const _VerifiedScreen();
 
@@ -104,7 +101,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/shell',
     redirect: (context, state) {
-      // Handle deep link: flux://app?verified=true
       if (state.uri.queryParameters['verified'] == 'true') {
         return '/verified';
       }
@@ -114,85 +110,72 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
 
-      // Still loading — don't redirect yet (prevents login flash)
       if (isInitializing || authState.isLoading) return null;
-
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
-
       if (isLoggedIn && isAuthRoute) return '/shell';
-
       return null;
     },
     routes: [
-      // Auth routes (no authentication required)
-      GoRoute(
-        path: '/auth/login',
-        name: 'login',
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/auth/signup',
-        name: 'signup',
-        builder: (context, state) => const SignupScreen(),
-      ),
-      GoRoute(
-        path: '/auth/verify',
-        name: 'verifyPrompt',
-        builder: (context, state) => const VerificationPromptScreen(),
-      ),
-      GoRoute(
-        path: '/auth/forgot-password',
-        name: 'forgotPassword',
-        builder: (context, state) => const ForgotPasswordScreen(),
-      ),
-      GoRoute(
-        path: '/auth/reset-password',
-        name: 'resetPassword',
-        builder: (context, state) => const ResetPasswordScreen(),
-      ),
+      // ─── Auth routes ───
+      GoRoute(path: '/auth/login', name: 'login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/auth/signup', name: 'signup', builder: (_, __) => const SignupScreen()),
+      GoRoute(path: '/auth/verify', name: 'verifyPrompt', builder: (_, __) => const VerificationPromptScreen()),
+      GoRoute(path: '/auth/forgot-password', name: 'forgotPassword', builder: (_, __) => const ForgotPasswordScreen()),
+      GoRoute(path: '/auth/reset-password', name: 'resetPassword', builder: (_, __) => const ResetPasswordScreen()),
 
-      // Deep link verified route
-      GoRoute(
-        path: '/verified',
-        name: 'verified',
-        builder: (context, state) => const _VerifiedScreen(),
-      ),
+      // ─── Deep link ───
+      GoRoute(path: '/verified', name: 'verified', builder: (_, __) => const _VerifiedScreen()),
 
-      // Protected routes (authentication required)
-      GoRoute(
-        path: '/shell',
-        name: 'shell',
-        builder: (context, state) => const MainShell(),
-      ),
+      // ─── Protected routes ───
+      GoRoute(path: '/shell', name: 'shell', builder: (_, __) => const MainShell()),
       GoRoute(
         path: '/notifications',
         name: 'notifications',
-        builder: (context, state) => const NotificationsPage(),
+        builder: (_, __) => const NotificationsPage(),
       ),
       GoRoute(
         path: '/search-users',
         name: 'searchUsers',
-        builder: (context, state) => const SearchUsersScreen(),
+        builder: (_, __) => const SearchUsersScreen(),
       ),
       GoRoute(
         path: '/friend-requests',
         name: 'friendRequests',
-        builder: (context, state) => const IncomingRequestsScreen(),
+        builder: (_, __) => const IncomingRequestsScreen(),
       ),
       GoRoute(
         path: '/profile',
         name: 'profile',
-        builder: (context, state) => const ProfileScreen(),
+        builder: (_, __) => const ProfileScreen(),
       ),
       GoRoute(
         path: '/profile/edit',
         name: 'editProfile',
-        builder: (context, state) => const EditProfileScreen(),
+        builder: (_, __) => const EditProfileScreen(),
       ),
       GoRoute(
         path: '/profile/change-password',
         name: 'changePassword',
-        builder: (context, state) => const ChangePasswordScreen(),
+        builder: (_, __) => const ChangePasswordScreen(),
+      ),
+
+      // ─── Chat ───
+      GoRoute(
+        path: '/chat/:id',
+        name: 'chat',
+        builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
+      ),
+
+      // ─── Groups ───
+      GoRoute(
+        path: '/groups/create',
+        name: 'createGroup',
+        builder: (_, __) => const CreateGroupScreen(),
+      ),
+      GoRoute(
+        path: '/groups/:id',
+        name: 'groupInfo',
+        builder: (_, state) => GroupInfoScreen(groupId: state.pathParameters['id']!),
       ),
     ],
   );

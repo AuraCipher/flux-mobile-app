@@ -3,15 +3,62 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme.dart';
+import '../features/auth/providers/auth_state.dart';
+import '../features/auth/providers/auth_provider.dart';
+import '../core/ws/ws_provider.dart';
+import '../core/fcm/fcm_service.dart';
+import '../core/network/api_client.dart';
 
-class FluxApp extends ConsumerWidget {
+class FluxApp extends ConsumerStatefulWidget {
   const FluxApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FluxApp> createState() => _FluxAppState();
+}
+
+class _FluxAppState extends ConsumerState<FluxApp> {
+  @override
+  void initState() {
+    super.initState();
+    FcmService.setupForegroundHandler();
+    FcmService.setupOpenedHandler(_onNotificationTap);
+  }
+
+  void _onNotificationTap(Map<String, dynamic> data) {
+    final type = data['type'] as String?;
+    switch (type) {
+      case 'message':
+        final convId = data['conversationId'] as String?;
+        if (convId != null) ref.read(routerProvider).go('/chat/$convId');
+        break;
+      case 'friend_request':
+        ref.read(routerProvider).go('/friend-requests');
+        break;
+      case 'group_invite':
+        ref.read(routerProvider).go('/shell');
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
 
-    // Force pure black status bar on app start
+    // Watch auth state — connect/disconnect WS, register FCM
+    ref.listen<AsyncValue<AuthState>>(authStateProvider, (prev, next) {
+      final user = next.valueOrNull;
+      if (user is AuthStateAuthenticated) {
+        ref.read(wsProvider.notifier).connect();
+        // Pass a Dio-based post function — avoids Ref type mismatch
+        final dio = ref.read(dioProvider);
+        FcmService.requestPermissionAndRegisterToken(
+          (path, data) => dio.post(path, data: data),
+        ).catchError((_) {});
+      } else if (user is AuthStateUnauthenticated) {
+        ref.read(wsProvider.notifier).disconnect();
+      }
+    });
+
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -21,7 +68,6 @@ class FluxApp extends ConsumerWidget {
       ),
     );
 
-    // Lock to portrait
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -30,13 +76,12 @@ class FluxApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Flux',
       debugShowCheckedModeBanner: false,
-      theme:      FluxTheme.light,
-      darkTheme:  FluxTheme.dark,
-      themeMode:  ThemeMode.dark, // default dark like Instagram
+      theme: FluxTheme.light,
+      darkTheme: FluxTheme.dark,
+      themeMode: ThemeMode.dark,
       routerConfig: router,
-      scrollBehavior: FluxTheme.scrollBehavior, // bouncing everywhere
+      scrollBehavior: FluxTheme.scrollBehavior,
       builder: (context, child) {
-        // Ensure text scale never goes too large (Instagram enforces this)
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(
