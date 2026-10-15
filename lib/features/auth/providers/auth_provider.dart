@@ -8,35 +8,40 @@ import '../../../core/network/api_exception.dart';
 class AuthNotifier extends AsyncNotifier<AuthState> {
   @override
   Future<AuthState> build() async {
-    // Phase 1: Check local cache (instant, no network)
-    final storage = ref.read(authStorageProvider);
-    final cached = await storage.hasCachedSession;
+    try {
+      // Phase 1: Check local cache (instant, no network)
+      final storage = ref.read(authStorageProvider);
+      final cached = await storage.hasCachedSession;
 
-    if (!cached) {
+      if (!cached) {
+        return const AuthState.unauthenticated();
+      }
+
+      // Read cached user data for instant UI
+      final session = await storage.getCachedSession();
+      final user = session.user;
+
+      final cachedState = AuthState.authenticated(
+        accessToken: '', // Will be replaced by background refresh
+        userId: user?['id'] as String? ?? '',
+        email: user?['email'] as String? ?? '',
+        username: user?['username'] as String? ?? '',
+        displayName: user?['displayName'] as String?,
+        avatarUrl: user?['avatarUrl'] as String?,
+        isStale: true,
+      );
+
+      // Emit cached state immediately — UI shows MainShell right away
+      state = AsyncData(cachedState);
+
+      // Phase 2: Background refresh (fire and forget, never blocks UI)
+      _silentRefresh();
+
+      return cachedState;
+    } catch (_) {
+      // Secure storage failure — treat as unauthenticated
       return const AuthState.unauthenticated();
     }
-
-    // Read cached user data for instant UI
-    final session = await storage.getCachedSession();
-    final user = session.user;
-
-    final cachedState = AuthState.authenticated(
-      accessToken: '', // Will be replaced by background refresh
-      userId: user?['id'] as String? ?? '',
-      email: user?['email'] as String? ?? '',
-      username: user?['username'] as String? ?? '',
-      displayName: user?['displayName'] as String?,
-      avatarUrl: user?['avatarUrl'] as String?,
-      isStale: true,
-    );
-
-    // Emit cached state immediately — UI shows MainShell right away
-    state = AsyncData(cachedState);
-
-    // Phase 2: Background refresh (fire and forget, never blocks UI)
-    _silentRefresh();
-
-    return cachedState;
   }
 
   /// Silently refresh tokens in the background.

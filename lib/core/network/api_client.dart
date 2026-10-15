@@ -16,7 +16,7 @@ final dioProvider = Provider<Dio>((ref) {
       //   Production:       https://api.flux.app
       baseUrl: const String.fromEnvironment(
         'API_BASE_URL',
-        defaultValue: 'http://10.0.2.2:3000',
+        defaultValue: 'http://192.168.0.107:3000',
       ),
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 15),

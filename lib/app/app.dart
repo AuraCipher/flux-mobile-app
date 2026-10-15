@@ -20,8 +20,13 @@ class _FluxAppState extends ConsumerState<FluxApp> {
   @override
   void initState() {
     super.initState();
-    FcmService.setupForegroundHandler();
-    FcmService.setupOpenedHandler(_onNotificationTap);
+    // Guard FCM setup — Firebase may not be available (no google-services.json)
+    try {
+      FcmService.setupForegroundHandler();
+      FcmService.setupOpenedHandler(_onNotificationTap);
+    } catch (_) {
+      // FCM unavailable — push notifications won't work, app continues normally
+    }
   }
 
   void _onNotificationTap(Map<String, dynamic> data) {

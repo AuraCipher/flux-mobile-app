@@ -20,33 +20,39 @@ import '../features/groups/presentation/create_group_screen.dart';
 import '../features/groups/presentation/group_invite_screen.dart';
 import 'main_shell.dart';
 
-class _AuthPlaceholder extends StatelessWidget {
-  final String label;
-  const _AuthPlaceholder({required this.label});
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset('assets/images/logo.png', height: 120),
-                const SizedBox(height: 24),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return const Scaffold(
+      backgroundColor: Color(0xFF000000),
+      body: Center(
+        child: _FluxLogo(),
+      ),
+    );
+  }
+}
+
+class _FluxLogo extends StatelessWidget {
+  const _FluxLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+        colors: [Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF), Color(0xFF515BD4)],
+      ).createShader(bounds),
+      child: const Text(
+        'flux',
+        style: TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 72,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+          letterSpacing: -1,
         ),
       ),
     );
@@ -100,7 +106,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
-    initialLocation: '/shell',
+    initialLocation: '/',
     redirect: (context, state) {
       if (state.uri.queryParameters['verified'] == 'true') {
         return '/verified';
@@ -111,12 +117,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
 
-      if (isInitializing || authState.isLoading) return null;
-      if (!isLoggedIn && !isAuthRoute) return '/auth/login';
-      if (isLoggedIn && isAuthRoute) return '/shell';
+      // Show splash while auth is initializing
+      if (authState.isLoading || isInitializing) {
+        if (state.matchedLocation != '/') return '/';
+        return null;
+      }
+
+      // Not logged in → go to login
+      if (!isLoggedIn && state.matchedLocation != '/auth/login') return '/auth/login';
+
+      // Logged in and on auth/splash → go to main shell
+      if (isLoggedIn && (isAuthRoute || state.matchedLocation == '/')) return '/shell';
+
       return null;
     },
     routes: [
+      // ─── Splash (shown during auth initialization) ───
+      GoRoute(path: '/', builder: (_, __) => const _SplashScreen()),
+
       // ─── Auth routes ───
       GoRoute(path: '/auth/login', name: 'login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/auth/signup', name: 'signup', builder: (_, __) => const SignupScreen()),

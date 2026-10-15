@@ -53,7 +53,7 @@ class WsNotifier extends Notifier<WsState> {
 
   static const _wsUrl = String.fromEnvironment(
     'WS_URL',
-    defaultValue: 'ws://10.0.2.2:3000',
+    defaultValue: 'ws://192.168.0.107:3000',
   );
 
   @override
