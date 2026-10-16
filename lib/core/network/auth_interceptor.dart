@@ -19,6 +19,11 @@ class AuthInterceptor extends InterceptorsWrapper {
   final RefreshLock _lock = RefreshLock();
   final void Function() _onRefreshFailed;
 
+  /// Marks a request that already went through one refresh-and-retry cycle.
+  /// A second 401 passes through untouched instead of refreshing again,
+  /// which prevents infinite refresh loops.
+  static const _retriedExtraKey = 'flux_refresh_retried';
+
   AuthInterceptor({
     required AuthStorage storage,
     required Dio dio,
@@ -43,29 +48,64 @@ class AuthInterceptor extends InterceptorsWrapper {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (err.response?.statusCode != 401 || _isPublic(err.requestOptions.path)) {
+    if (err.response?.statusCode != 401 ||
+        _isPublic(err.requestOptions.path) ||
+        err.requestOptions.extra[_retriedExtraKey] == true) {
       return handler.next(err);
     }
 
+    final recovered = await _attemptRecovery(err.requestOptions);
+    if (recovered != null) {
+      return handler.resolve(recovered);
+    }
+    return handler.next(err);
+  }
+
+  @override
+  void onResponse(
+      Response response, ResponseInterceptorHandler handler) async {
+    final options = response.requestOptions;
+    // NOTE: the client's validateStatus accepts every status below 500,
+    // so HTTP 401 arrives here (not in onError) — refresh must run here.
+    if (response.statusCode != 401 ||
+        _isPublic(options.path) ||
+        options.extra[_retriedExtraKey] == true) {
+      return handler.next(response);
+    }
+
+    final recovered = await _attemptRecovery(options);
+    if (recovered != null) {
+      return handler.resolve(recovered);
+    }
+    return handler.next(response);
+  }
+
+  /// Runs one 401 recovery cycle: reuse a fresher token when another request
+  /// already refreshed, otherwise refresh once and retry the original request.
+  /// Returns the retry [Response], or null when the original response/error
+  /// must pass through unchanged.
+  ///
+  /// Never throws: transport failures resolve to pass-through without
+  /// invalidating auth; only definitive failures invoke [_onRefreshFailed].
+  Future<Response?> _attemptRecovery(RequestOptions options) async {
     try {
-      await _lock.synchronized(() async {
+      return await _lock.synchronized<Response?>(() async {
         // Check if token was already refreshed by another request
         final currentToken = await _storage.accessToken;
-        final requestToken = _extractBearerToken(err.requestOptions);
+        final requestToken = _extractBearerToken(options);
 
         if (currentToken != null && currentToken != requestToken) {
           // Token has been refreshed — retry with new token
-          err.requestOptions.headers['Authorization'] =
-              'Bearer $currentToken';
-          final response = await _dio.fetch(err.requestOptions);
-          return handler.resolve(response);
+          options.headers['Authorization'] = 'Bearer $currentToken';
+          options.extra[_retriedExtraKey] = true;
+          return await _dio.fetch(options);
         }
 
         // Need to actually refresh
         final refreshToken = await _storage.refreshToken;
         if (refreshToken == null || refreshToken.isEmpty) {
           _onRefreshFailed();
-          return handler.next(err);
+          return null;
         }
 
         final refreshResponse = await _dio.post(
@@ -86,13 +126,12 @@ class AuthInterceptor extends InterceptorsWrapper {
           );
 
           // Retry original request with new token
-          err.requestOptions.headers['Authorization'] =
-              'Bearer $newAccessToken';
-          final retryResponse = await _dio.fetch(err.requestOptions);
-          return handler.resolve(retryResponse);
+          options.headers['Authorization'] = 'Bearer $newAccessToken';
+          options.extra[_retriedExtraKey] = true;
+          return await _dio.fetch(options);
         } else {
           _onRefreshFailed();
-          return handler.next(err);
+          return null;
         }
       });
     } catch (e) {
@@ -104,14 +143,14 @@ class AuthInterceptor extends InterceptorsWrapper {
           case DioExceptionType.connectionTimeout:
           case DioExceptionType.sendTimeout:
           case DioExceptionType.receiveTimeout:
-            return handler.next(err);
+            return null;
           default:
             break;
         }
       }
       // All other errors — definitive auth failure
       _onRefreshFailed();
-      return handler.next(err);
+      return null;
     }
   }
 
