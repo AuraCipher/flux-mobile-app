@@ -13,6 +13,7 @@ import '../features/auth/presentation/profile/edit_profile_screen.dart';
 import '../features/auth/presentation/profile/change_password_screen.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/friends/presentation/search_users_screen.dart';
+import '../features/friends/presentation/friends_list_screen.dart';
 import '../features/friends/presentation/incoming_requests_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/groups/presentation/group_info_screen.dart';
@@ -161,6 +162,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/friend-requests',
         name: 'friendRequests',
         builder: (_, __) => const IncomingRequestsScreen(),
+      ),
+      GoRoute(
+        path: '/friends',
+        name: 'friends',
+        builder: (_, __) => const FriendsListScreen(),
       ),
       GoRoute(
         path: '/profile',

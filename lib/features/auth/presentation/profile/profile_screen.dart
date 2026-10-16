@@ -115,6 +115,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onTap: () => context.pushNamed('changePassword'),
           ),
           _ActionRow(
+            icon: Icons.people_outline,
+            label: 'Friends',
+            onTap: () => context.pushNamed('friends'),
+          ),
+          _ActionRow(
             icon: Icons.delete_outline,
             label: 'Delete Account',
             isDestructive: true,
