@@ -124,8 +124,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      // Not logged in → go to login
-      if (!isLoggedIn && state.matchedLocation != '/auth/login') return '/auth/login';
+      // Not logged in → auth screens stay public; everything else → login.
+      if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 
       // Logged in and on auth/splash → go to main shell
       if (isLoggedIn && (isAuthRoute || state.matchedLocation == '/')) return '/shell';
