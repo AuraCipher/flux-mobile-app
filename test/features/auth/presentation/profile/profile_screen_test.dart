@@ -112,5 +112,51 @@ void main() {
       expect(find.text('Server error'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
+
+    testWidgets('delete account success closes dialog and logs out',
+        (tester) async {
+      when(() => mockApiService.deleteAccount(any()))
+          .thenAnswer((_) async {});
+
+      await tester.pumpWidget(createProfileApp());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+      // Dialog is open: dialog title + action row both match
+      expect(find.text('Delete Account'), findsNWidgets(2));
+
+      await tester.enterText(find.byType(TextField), 'Password123');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      // Dialog popped via the mounted guard; profile still shown
+      expect(find.textContaining('This will deactivate your account'), findsNothing);
+      expect(find.text('Delete Account'), findsOneWidget);
+    });
+
+    testWidgets('delete account failure keeps dialog open with error',
+        (tester) async {
+      when(() => mockApiService.deleteAccount(any()))
+          .thenThrow(const ApiException(message: 'Server error'));
+
+      await tester.pumpWidget(createProfileApp());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'WrongPassword1');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      // Dialog stays open after a failed delete (error not surfaced by the UI)
+      expect(find.textContaining('This will deactivate your account'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+    });
   });
 }

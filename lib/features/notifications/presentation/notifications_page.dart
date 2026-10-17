@@ -247,7 +247,7 @@ class _NotifTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: notif.isRead ? Colors.transparent : const Color(0xFF0095F6).withOpacity(0.04),
+        color: notif.isRead ? Colors.transparent : const Color(0xFF0095F6).withValues(alpha: 0.04),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +256,7 @@ class _NotifTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: notif.iconColor.withOpacity(0.12),
+                color: notif.iconColor.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(notif.icon, color: notif.iconColor, size: 22),

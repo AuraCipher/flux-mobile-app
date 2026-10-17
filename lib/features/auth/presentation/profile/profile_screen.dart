@@ -209,7 +209,7 @@ class _DeleteAccountDialog extends ConsumerWidget {
               ? null
               : () async {
                   final error = await notifier.deleteAccount(controller.text);
-                  if (error == null) {
+                  if (error == null && context.mounted) {
                     Navigator.of(context).pop();
                   }
                 },

@@ -62,10 +62,10 @@ class _EmailForm extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: FluxColors.error.withOpacity(0.1),
+                color: FluxColors.error.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: FluxColors.error.withOpacity(0.3),
+                  color: FluxColors.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(

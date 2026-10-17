@@ -116,7 +116,7 @@ class GroupInfoScreen extends ConsumerWidget {
 
               // Settings (owner/admin only)
               if (group.canManage) ...[
-                _SectionHeader('Settings'),
+                const _SectionHeader('Settings'),
                 _SettingsTile(
                   icon: Icons.message_outlined,
                   title: 'Message Mode',
@@ -465,9 +465,9 @@ class _RoleBadge extends StatelessWidget {
       margin: const EdgeInsets.only(right: 4),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
         label,

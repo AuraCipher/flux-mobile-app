@@ -321,9 +321,9 @@ class _ErrorState extends StatelessWidget {
         children: [
           const Icon(Icons.error_outline, color: Color(0xFF5C5C5C), size: 48),
           const SizedBox(height: 12),
-          Text(
+          const Text(
             'Something went wrong',
-            style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
+            style: TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
           ),
           const SizedBox(height: 16),
           OutlinedButton(

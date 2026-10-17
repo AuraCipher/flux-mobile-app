@@ -38,7 +38,7 @@ class FluxButton extends StatelessWidget {
         duration: const Duration(milliseconds: 100),
         height: height,
         decoration: BoxDecoration(
-          color: isActive ? bgColor : bgColor.withOpacity(0.5),
+          color: isActive ? bgColor : bgColor.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(8),
         ),
         alignment: Alignment.center,
