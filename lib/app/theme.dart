@@ -141,7 +141,7 @@ class FluxTheme {
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(6),
-        borderSide: BorderSide(color: borderColor.withOpacity(0.4), width: 1),
+        borderSide: BorderSide(color: borderColor.withValues(alpha: 0.4), width: 1),
       ),
     );
   }
@@ -215,7 +215,6 @@ class FluxTheme {
   }
 
   static TextButtonThemeData _textButtonTheme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
     return TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: accent,

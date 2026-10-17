@@ -4,11 +4,22 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dio/dio.dart';
 import 'package:flux/app/app.dart';
+import 'package:flux/core/ws/ws_provider.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/core/storage/secure_storage.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
+/// Silent stand-in for the real notifier: widget tests must never open real
+/// network sockets. connect()/disconnect() are no-ops.
+class SilentWs extends WsNotifier {
+  @override
+  Future<void> connect() async {}
+
+  @override
+  void disconnect() {}
+}
 
 /// Build a mocked FlutterSecureStorage with controllable session values.
 FlutterSecureStorage buildMockStorage({
@@ -55,6 +66,7 @@ ProviderScope createApp({
     overrides: [
       secureStorageProvider.overrideWithValue(storage),
       authRepositoryProvider.overrideWithValue(repository),
+      wsProvider.overrideWith(SilentWs.new),
     ],
     child: const FluxApp(),
   );

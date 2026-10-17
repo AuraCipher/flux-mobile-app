@@ -22,8 +22,8 @@ class LoginBackgroundPainter extends CustomPainter {
         center: const Alignment(0.0, -1.2),
         radius: 1.0,
         colors: [
-          const Color(0xFF5B6AF7).withOpacity(0.45),
-          const Color(0xFF5B6AF7).withOpacity(0.15),
+          const Color(0xFF5B6AF7).withValues(alpha: 0.45),
+          const Color(0xFF5B6AF7).withValues(alpha: 0.15),
           Colors.transparent,
         ],
         stops: const [0.0, 0.4, 1.0],
@@ -41,8 +41,8 @@ class LoginBackgroundPainter extends CustomPainter {
         center: const Alignment(1.3, -0.8),
         radius: 0.7,
         colors: [
-          const Color(0xFF38BDF8).withOpacity(0.25),
-          const Color(0xFF38BDF8).withOpacity(0.08),
+          const Color(0xFF38BDF8).withValues(alpha: 0.25),
+          const Color(0xFF38BDF8).withValues(alpha: 0.08),
           Colors.transparent,
         ],
         stops: const [0.0, 0.45, 1.0],

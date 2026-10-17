@@ -60,7 +60,8 @@ void main() {
 
       // Type a query to trigger search
       await tester.enterText(find.byType(TextField), 'test');
-      await tester.pump();
+      // Advance past the 350ms debounce so the query actually fires
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
@@ -89,6 +90,8 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), 'john');
+      // Advance past the 350ms debounce so the query actually fires
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
       expect(find.text('John Doe'), findsOneWidget);
@@ -113,6 +116,8 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), 'john');
+      // Advance past the 350ms debounce so the query actually fires
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
       expect(find.text('Add friend'), findsOneWidget);

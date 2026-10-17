@@ -74,7 +74,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           isStale: false,
         ),
       );
-    } catch (e, _) {
+    } catch (e) {
       // Network errors — stay in cached state, don't log out
       // ApiException can be direct (e.g. from repository) or wrapped
       // inside DioException.error (via ErrorInterceptor)

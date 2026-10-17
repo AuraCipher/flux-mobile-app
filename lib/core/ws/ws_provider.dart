@@ -40,6 +40,7 @@ class WsNotifier extends Notifier<WsState> {
   StreamSubscription<dynamic>? _subscription;
   Timer? _reconnectTimer;
   Timer? _pingTimer;
+  Timer? _connectTimeout;
   int _reconnectAttempts = 0;
   bool _disposed = false;
   bool _intentionalDisconnect = false;
@@ -64,6 +65,7 @@ class WsNotifier extends Notifier<WsState> {
       _closeChannel();
       _pingTimer?.cancel();
       _reconnectTimer?.cancel();
+      _connectTimeout?.cancel();
       _eventController.close();
     });
     return const WsState();
@@ -94,7 +96,8 @@ class WsNotifier extends Notifier<WsState> {
       final uri = Uri.parse('$_wsUrl?token=$token');
       _channel = WebSocketChannel.connect(uri);
 
-      await _channel!.ready.timeout(const Duration(seconds: 10));
+      await _readyWithTimeout(_channel!);
+      if (_disposed) return;
 
       state = const WsState(status: WsStatus.connected);
       _reconnectAttempts = 0;
@@ -108,9 +111,35 @@ class WsNotifier extends Notifier<WsState> {
       _startPing();
       debugPrint('[WS] Connected');
     } catch (e) {
+      if (_disposed) return;
       debugPrint('[WS] Connection failed: $e');
       state = WsState(status: WsStatus.disconnected, error: e.toString());
       if (!_intentionalDisconnect) _scheduleReconnect();
+    }
+  }
+
+  /// Awaits channel readiness with a 10s timeout. The timeout [Timer] is
+  /// owned by the notifier (unlike `Future.timeout`) so it is cancelled
+  /// when the provider is disposed mid-connect.
+  Future<void> _readyWithTimeout(WebSocketChannel channel) async {
+    final ready = Completer<void>();
+    _connectTimeout = Timer(const Duration(seconds: 10), () {
+      if (!ready.isCompleted) {
+        ready.completeError(
+          TimeoutException('WebSocket connection timed out', const Duration(seconds: 10)),
+        );
+      }
+    });
+    unawaited(channel.ready.then((_) {
+      if (!ready.isCompleted) ready.complete();
+    }).catchError((Object e) {
+      if (!ready.isCompleted) ready.completeError(e);
+    }));
+    try {
+      await ready.future;
+    } finally {
+      _connectTimeout?.cancel();
+      _connectTimeout = null;
     }
   }
 
