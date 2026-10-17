@@ -94,7 +94,7 @@ class WsNotifier extends Notifier<WsState> {
       }
 
       final uri = Uri.parse('$_wsUrl?token=$token');
-      _channel = WebSocketChannel.connect(uri);
+      _channel = createChannel(uri);
 
       await _readyWithTimeout(_channel!);
       if (_disposed) return;
@@ -156,6 +156,9 @@ class WsNotifier extends Notifier<WsState> {
       _channel!.sink.add(jsonEncode(data));
     }
   }
+
+  /// Opens the channel for [uri]. Overridable in tests to inject fakes.
+  WebSocketChannel createChannel(Uri uri) => WebSocketChannel.connect(uri);
 
   // ─── Internal ────────────────────────────────────────────────────────────
 
