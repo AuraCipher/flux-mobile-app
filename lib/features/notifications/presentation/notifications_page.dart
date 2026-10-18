@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/network/api_client.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/error_state.dart';
 
 // ─── Model ───────────────────────────────────────────────────────────────────
 
@@ -165,33 +167,16 @@ class NotificationsPage extends ConsumerWidget {
       ),
       body: notifsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFF0095F6))),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, color: Color(0xFF5C5C5C), size: 48),
-              const SizedBox(height: 12),
-              const Text('Failed to load', style: TextStyle(color: Color(0xFF5C5C5C))),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: () => ref.read(notificationsProvider.notifier).refresh(),
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0xFF333333))),
-                child: const Text('Retry', style: TextStyle(color: Color(0xFFF5F5F5))),
-              ),
-            ],
-          ),
+        error: (e, _) => ErrorState(
+          message: 'Failed to load',
+          onRetry: () => ref.read(notificationsProvider.notifier).refresh(),
         ),
         data: (notifs) {
           if (notifs.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.notifications_none, color: Color(0xFF5C5C5C), size: 64),
-                  SizedBox(height: 16),
-                  Text('No notifications yet', style: TextStyle(color: Color(0xFF5C5C5C), fontSize: 16)),
-                ],
-              ),
+            return const EmptyState(
+              icon: Icons.notifications_none,
+              title: 'No notifications yet',
+              iconSize: 64,
             );
           }
           return RefreshIndicator(

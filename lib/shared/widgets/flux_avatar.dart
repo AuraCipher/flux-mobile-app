@@ -8,6 +8,8 @@ class FluxAvatar extends StatelessWidget {
   final double size;
   final bool showOnline;
   final bool isGradient;
+  final Color fallbackColor;
+  final Color fallbackTextColor;
 
   const FluxAvatar({
     super.key,
@@ -16,6 +18,8 @@ class FluxAvatar extends StatelessWidget {
     this.size = 44,
     this.showOnline = false,
     this.isGradient = true,
+    this.fallbackColor = FluxColors.card,
+    this.fallbackTextColor = FluxColors.textPrimary,
   });
 
   @override
@@ -51,12 +55,14 @@ class FluxAvatar extends StatelessWidget {
                       fit: BoxFit.cover,
                     )
                   : Container(
-                      color: FluxColors.card,
+                      color: fallbackColor,
                       alignment: Alignment.center,
                       child: Text(
-                        fallbackLetter.toUpperCase(),
+                        fallbackLetter.isEmpty
+                            ? '?'
+                            : fallbackLetter[0].toUpperCase(),
                         style: TextStyle(
-                          color: FluxColors.textPrimary,
+                          color: fallbackTextColor,
                           fontSize: size * 0.35,
                           fontWeight: FontWeight.w600,
                         ),

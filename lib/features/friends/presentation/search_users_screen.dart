@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../providers/friend_providers.dart';
 import '../services/friend_api_service.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../app/colors.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/flux_avatar.dart';
 
 class SearchUsersScreen extends ConsumerStatefulWidget {
   final bool embeddedInTab;
@@ -119,12 +122,7 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
 
   Widget _buildResults(String query) {
     if (query.trim().isEmpty) {
-      return const Center(
-        child: Text(
-          'Type a username to search',
-          style: TextStyle(color: Color(0xFF5C5C5C)),
-        ),
-      );
+      return const EmptyState(title: 'Type a username to search');
     }
 
     return ref.watch(searchResultsProvider(query)).when(
@@ -139,12 +137,7 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
       ),
       data: (results) {
         if (results.isEmpty) {
-          return const Center(
-            child: Text(
-              'No users found',
-              style: TextStyle(color: Color(0xFF5C5C5C)),
-            ),
-          );
+          return const EmptyState(title: 'No users found');
         }
         return ListView.separated(
           padding: const EdgeInsets.only(top: 8),
@@ -184,12 +177,12 @@ class _UserResultTile extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22, backgroundColor: const Color(0xFF0095F6),
-            child: Text(
-              (user.displayName ?? user.username)[0].toUpperCase(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
-            ),
+          FluxAvatar(
+            fallbackLetter: user.displayName ?? user.username,
+            size: 44,
+            isGradient: false,
+            fallbackColor: FluxColors.accent,
+            fallbackTextColor: FluxColors.white,
           ),
           const SizedBox(width: 12),
           Expanded(

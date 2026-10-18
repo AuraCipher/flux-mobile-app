@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../providers/login_provider.dart';
-import '../widgets/flux_text_field.dart';
+import '../../../../shared/widgets/flux_text_field.dart';
 import '../widgets/flux_button.dart';
 
 class LoginForm extends ConsumerWidget {

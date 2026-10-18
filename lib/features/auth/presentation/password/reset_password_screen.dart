@@ -5,7 +5,7 @@ import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../providers/password_reset_provider.dart';
 import '../widgets/auth_scaffold.dart';
-import '../widgets/flux_text_field.dart';
+import '../../../../shared/widgets/flux_text_field.dart';
 import '../widgets/flux_button.dart';
 
 class ResetPasswordScreen extends ConsumerWidget {

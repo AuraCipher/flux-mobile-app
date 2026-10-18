@@ -5,6 +5,10 @@ import '../providers/friend_providers.dart';
 import '../services/friend_api_service.dart';
 import '../../../core/network/api_exception.dart';
 import '../../chat/providers/chat_providers.dart';
+import '../../../app/colors.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/error_state.dart';
+import '../../../shared/widgets/flux_avatar.dart';
 
 class FriendsListScreen extends ConsumerWidget {
   final bool embeddedInTab;
@@ -57,56 +61,17 @@ class FriendsListScreen extends ConsumerWidget {
       loading: () => const Center(
         child: CircularProgressIndicator(color: Color(0xFF0095F6)),
       ),
-      error: (err, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline,
-                  color: Color(0xFFFF3040), size: 48),
-              const SizedBox(height: 16),
-              Text(
-                err is ApiException
-                    ? err.message
-                    : 'Failed to load friends',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFA8A8A8)),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => ref.invalidate(friendsListProvider),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0095F6),
-                ),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+      error: (err, _) => ErrorState(
+        message: err is ApiException ? err.message : 'Failed to load friends',
+        onRetry: () => ref.invalidate(friendsListProvider),
+        iconColor: FluxColors.error,
       ),
       data: (friends) {
         if (friends.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.people_outline,
-                    color: Color(0xFF5C5C5C), size: 48),
-                SizedBox(height: 16),
-                Text(
-                  'No friends yet',
-                  style:
-                      TextStyle(color: Color(0xFF5C5C5C), fontSize: 16),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Search for people to add!',
-                  style:
-                      TextStyle(color: Color(0xFF5C5C5C), fontSize: 13),
-                ),
-              ],
-            ),
+          return const EmptyState(
+            icon: Icons.people_outline,
+            title: 'No friends yet',
+            message: 'Search for people to add!',
           );
         }
 
@@ -165,18 +130,12 @@ void _showFriendOptions(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 32,
-                  backgroundColor: const Color(0xFF0095F6),
-                  child: Text(
-                    (friend.displayName ?? friend.username ?? '?')[0]
-                        .toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                FluxAvatar(
+                  fallbackLetter: friend.displayName ?? friend.username ?? '?',
+                  size: 64,
+                  isGradient: false,
+                  fallbackColor: FluxColors.accent,
+                  fallbackTextColor: FluxColors.white,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -365,17 +324,12 @@ class _FriendTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: CircleAvatar(
-        radius: 24,
-        backgroundColor: const Color(0xFF0095F6),
-        child: Text(
-          (friend.displayName ?? friend.username ?? '?')[0].toUpperCase(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
-        ),
+      leading: FluxAvatar(
+        fallbackLetter: friend.displayName ?? friend.username ?? '?',
+        size: 48,
+        isGradient: false,
+        fallbackColor: FluxColors.accent,
+        fallbackTextColor: FluxColors.white,
       ),
       title: Text(
         friend.displayName ?? friend.username ?? 'Unknown',
@@ -435,13 +389,12 @@ class FriendPickerList extends ConsumerWidget {
             final isSelected = selectedIds.contains(f.id);
             final name = f.displayName ?? f.username ?? 'Unknown';
             return ListTile(
-              leading: CircleAvatar(
-                radius: 22,
-                backgroundColor: const Color(0xFF0095F6),
-                child: Text(
-                  name[0].toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                ),
+              leading: FluxAvatar(
+                fallbackLetter: name,
+                size: 44,
+                isGradient: false,
+                fallbackColor: FluxColors.accent,
+                fallbackTextColor: FluxColors.white,
               ),
               title: Text(name, style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 15)),
               subtitle: Text('@${f.username ?? ''}',

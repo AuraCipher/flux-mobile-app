@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 abstract class FluxColors {
   // Backgrounds
   static const background     = Color(0xFF000000);
+  static const white          = Color(0xFFFFFFFF);
   static const surface        = Color(0xFF121212);
   static const card           = Color(0xFF1C1C1C);
 
@@ -16,6 +17,7 @@ abstract class FluxColors {
   static const textPrimary    = Color(0xFFF5F5F5);
   static const textSecondary  = Color(0xFFA8A8A8);
   static const textDisabled   = Color(0xFF5C5C5C);
+  static const textLight      = Color(0xFF000000); // text on light surfaces
 
   // Actions
   static const accent         = Color(0xFF0095F6); // Instagram blue

@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../providers/friend_providers.dart';
 import '../services/friend_api_service.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../app/colors.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/error_state.dart';
 
 class IncomingRequestsScreen extends ConsumerWidget {
   const IncomingRequestsScreen({super.key});
@@ -43,48 +46,16 @@ class IncomingRequestsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: Color(0xFF0095F6)),
         ),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.error_outline,
-                    color: Color(0xFFFF3040), size: 48),
-                const SizedBox(height: 16),
-                Text(
-                  err is ApiException ? err.message : 'Failed to load requests',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFFA8A8A8)),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () =>
-                      ref.invalidate(pendingRequestsProvider),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0095F6),
-                  ),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
+        error: (err, _) => ErrorState(
+          message: err is ApiException ? err.message : 'Failed to load requests',
+          onRetry: () => ref.invalidate(pendingRequestsProvider),
+          iconColor: FluxColors.error,
         ),
         data: (requests) {
           if (requests.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.person_add_disabled,
-                      color: Color(0xFF5C5C5C), size: 48),
-                  SizedBox(height: 16),
-                  Text(
-                    'No pending requests',
-                    style: TextStyle(color: Color(0xFF5C5C5C), fontSize: 16),
-                  ),
-                ],
-              ),
+            return const EmptyState(
+              icon: Icons.person_add_disabled,
+              title: 'No pending requests',
             );
           }
           return ListView.separated(

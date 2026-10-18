@@ -6,7 +6,7 @@ import '../../../../app/spacing.dart';
 import '../../providers/profile_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/flux_button.dart';
-import 'widgets/profile_avatar.dart';
+import '../../../../shared/widgets/flux_avatar.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -59,10 +59,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          ProfileAvatar(
-            avatarUrl: profile.avatarUrl,
+          FluxAvatar(
+            imageUrl: profile.avatarUrl,
             fallbackLetter: profile.username,
             size: 88,
+            isGradient: false,
+            fallbackColor: FluxColors.accent,
+            fallbackTextColor: FluxColors.white,
           ),
           const SizedBox(height: Spacing.md),
           Text(

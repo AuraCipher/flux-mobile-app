@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../app/colors.dart';
+import '../../app/colors.dart';
 
 class FluxTextField extends StatefulWidget {
   final String hint;

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../providers/chat_providers.dart';
 import '../services/chat_api_service.dart';
+import '../../../shared/widgets/error_state.dart';
 
 class ConversationsListScreen extends ConsumerWidget {
   const ConversationsListScreen({super.key});
@@ -16,7 +17,10 @@ class ConversationsListScreen extends ConsumerWidget {
       backgroundColor: Colors.black,
       body: convosAsync.when(
         loading: () => const _ConvosSkeleton(),
-        error: (e, _) => _ErrorState(message: e.toString(), onRetry: () => ref.invalidate(conversationsProvider)),
+        error: (e, _) => ErrorState(
+          message: 'Something went wrong',
+          onRetry: () => ref.invalidate(conversationsProvider),
+        ),
         data: (convos) {
           if (convos.isEmpty) {
             return _EmptyState(
@@ -302,38 +306,6 @@ class _ConvosSkeleton extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorState({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, color: Color(0xFF5C5C5C), size: 48),
-          const SizedBox(height: 12),
-          const Text(
-            'Something went wrong',
-            style: TextStyle(color: Color(0xFFF5F5F5), fontSize: 16),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: onRetry,
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Color(0xFF333333)),
-            ),
-            child: const Text('Retry', style: TextStyle(color: Color(0xFFF5F5F5))),
-          ),
-        ],
       ),
     );
   }
