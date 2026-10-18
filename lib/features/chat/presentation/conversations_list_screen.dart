@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../providers/chat_providers.dart';
 import '../services/chat_api_service.dart';
 import '../../../shared/widgets/error_state.dart';
+import '../../../shared/widgets/flux_avatar.dart';
+import '../../../app/colors.dart';
 
 class ConversationsListScreen extends ConsumerWidget {
   const ConversationsListScreen({super.key});
@@ -86,19 +88,13 @@ class _ConvoTile extends ConsumerWidget {
             // Avatar
             Stack(
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: const Color(0xFF1A1A1A),
-                  backgroundImage: convo.avatarUrl != null
-                      ? NetworkImage(convo.avatarUrl!)
-                      : null,
-                  child: convo.avatarUrl == null
-                      ? Icon(
-                          isGroup ? Icons.group : Icons.person,
-                          color: const Color(0xFF5C5C5C),
-                          size: 24,
-                        )
-                      : null,
+                FluxAvatar(
+                  imageUrl: convo.avatarUrl,
+                  fallbackIcon: isGroup ? Icons.group : Icons.person,
+                  size: 56,
+                  isGradient: false,
+                  fallbackColor: FluxColors.surfaceVariant,
+                  fallbackIconColor: FluxColors.textDisabled,
                 ),
                 if (isGroup)
                   Positioned(

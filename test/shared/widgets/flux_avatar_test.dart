@@ -96,5 +96,38 @@ void main() {
       ));
       expect(_avatarWithGradient(), findsNothing);
     });
+
+    testWidgets('renders an icon fallback when provided', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: FluxAvatar(fallbackIcon: Icons.person)),
+      ));
+
+      expect(find.byIcon(Icons.person), findsOneWidget);
+      expect(find.text('?'), findsNothing);
+    });
+
+    testWidgets('applies a custom icon fallback color', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: FluxAvatar(
+            fallbackIcon: Icons.group,
+            fallbackIconColor: FluxColors.error,
+          ),
+        ),
+      ));
+
+      expect((tester.widget<Icon>(find.byIcon(Icons.group)).color),
+          FluxColors.error);
+    });
+
+    testWidgets('keeps the default letter fallback when no icon is provided',
+        (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: FluxAvatar(fallbackLetter: 'Alice')),
+      ));
+
+      expect(find.text('A'), findsOneWidget);
+      expect(find.byType(Icon), findsNothing);
+    });
   });
 }

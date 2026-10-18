@@ -5,6 +5,8 @@ import '../services/group_api_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/providers/auth_state.dart';
 import '../../chat/providers/chat_providers.dart';
+import '../../../app/colors.dart';
+import '../../../shared/widgets/flux_avatar.dart';
 
 class GroupInfoScreen extends ConsumerWidget {
   final String groupId;
@@ -71,15 +73,13 @@ class GroupInfoScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    CircleAvatar(
-                      radius: 48,
-                      backgroundColor: const Color(0xFF1A1A1A),
-                      backgroundImage: group.avatarUrl != null
-                          ? NetworkImage(group.avatarUrl!)
-                          : null,
-                      child: group.avatarUrl == null
-                          ? const Icon(Icons.group, color: Color(0xFF5C5C5C), size: 40)
-                          : null,
+                    FluxAvatar(
+                      imageUrl: group.avatarUrl,
+                      fallbackIcon: Icons.group,
+                      size: 96,
+                      isGradient: false,
+                      fallbackColor: FluxColors.surfaceVariant,
+                      fallbackIconColor: FluxColors.textDisabled,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -394,12 +394,13 @@ class _MemberTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: const Color(0xFF1A1A1A),
-        backgroundImage: member.avatarUrl != null ? NetworkImage(member.avatarUrl!) : null,
-        child: member.avatarUrl == null
-            ? const Icon(Icons.person, color: Color(0xFF5C5C5C))
-            : null,
+      leading: FluxAvatar(
+        imageUrl: member.avatarUrl,
+        fallbackIcon: Icons.person,
+        size: 40,
+        isGradient: false,
+        fallbackColor: FluxColors.surfaceVariant,
+        fallbackIconColor: FluxColors.textDisabled,
       ),
       title: Row(
         children: [

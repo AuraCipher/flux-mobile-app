@@ -7,6 +7,7 @@ abstract class FluxColors {
   static const background     = Color(0xFF000000);
   static const white          = Color(0xFFFFFFFF);
   static const surface        = Color(0xFF121212);
+  static const surfaceVariant = Color(0xFF1A1A1A);
   static const card           = Color(0xFF1C1C1C);
 
   // Borders

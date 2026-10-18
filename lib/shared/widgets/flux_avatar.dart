@@ -5,21 +5,25 @@ import '../../app/colors.dart';
 class FluxAvatar extends StatelessWidget {
   final String? imageUrl;
   final String fallbackLetter;
+  final IconData? fallbackIcon;
   final double size;
   final bool showOnline;
   final bool isGradient;
   final Color fallbackColor;
   final Color fallbackTextColor;
+  final Color fallbackIconColor;
 
   const FluxAvatar({
     super.key,
     this.imageUrl,
-    required this.fallbackLetter,
+    this.fallbackLetter = '',
+    this.fallbackIcon,
     this.size = 44,
     this.showOnline = false,
     this.isGradient = true,
     this.fallbackColor = FluxColors.card,
     this.fallbackTextColor = FluxColors.textPrimary,
+    this.fallbackIconColor = FluxColors.textDisabled,
   });
 
   @override
@@ -57,16 +61,22 @@ class FluxAvatar extends StatelessWidget {
                   : Container(
                       color: fallbackColor,
                       alignment: Alignment.center,
-                      child: Text(
-                        fallbackLetter.isEmpty
-                            ? '?'
-                            : fallbackLetter[0].toUpperCase(),
-                        style: TextStyle(
-                          color: fallbackTextColor,
-                          fontSize: size * 0.35,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: fallbackIcon != null
+                          ? Icon(
+                              fallbackIcon,
+                              color: fallbackIconColor,
+                              size: size * 0.5,
+                            )
+                          : Text(
+                              fallbackLetter.isEmpty
+                                  ? '?'
+                                  : fallbackLetter[0].toUpperCase(),
+                              style: TextStyle(
+                                color: fallbackTextColor,
+                                fontSize: size * 0.35,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
             ),
           ),

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
+import '../../../app/colors.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/flux_avatar.dart';
 
 // ─── User search result ───────────────────────────────────────────────────────
 
@@ -231,18 +234,9 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
             .toList();
 
         if (filtered.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.search_off, color: Color(0xFF333333), size: 48),
-                const SizedBox(height: 12),
-                Text(
-                  query.trim().isEmpty ? '' : 'No users found for "$query"',
-                  style: const TextStyle(color: Color(0xFF5C5C5C), fontSize: 14),
-                ),
-              ],
-            ),
+          return EmptyState(
+            icon: Icons.search_off,
+            title: query.trim().isEmpty ? '' : 'No users found for "$query"',
           );
         }
 
@@ -257,21 +251,13 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
             final isPending = _pendingInvites.contains(user.id);
 
             return ListTile(
-              leading: CircleAvatar(
-                radius: 24,
-                backgroundColor: const Color(0xFF1A1A1A),
-                backgroundImage:
-                    user.avatarUrl != null ? NetworkImage(user.avatarUrl!) : null,
-                child: user.avatarUrl == null
-                    ? Text(
-                        user.displayOrUsername[0].toUpperCase(),
-                        style: const TextStyle(
-                          color: Color(0xFF0095F6),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      )
-                    : null,
+              leading: FluxAvatar(
+                imageUrl: user.avatarUrl,
+                fallbackLetter: user.displayOrUsername,
+                size: 48,
+                isGradient: false,
+                fallbackColor: FluxColors.surfaceVariant,
+                fallbackTextColor: FluxColors.accent,
               ),
               title: Text(
                 user.displayOrUsername,
