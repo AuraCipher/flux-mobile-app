@@ -7,16 +7,107 @@ import '../../providers/profile_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/flux_button.dart';
 
-class ChangePasswordScreen extends ConsumerWidget {
+class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChangePasswordScreen> createState() =>
+      _ChangePasswordScreenState();
+}
+
+class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
+  late final TextEditingController _currentCtrl;
+  late final TextEditingController _newCtrl;
+  late final TextEditingController _confirmCtrl;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentCtrl = TextEditingController();
+    _newCtrl = TextEditingController();
+    _confirmCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+
+    final current = _currentCtrl.text;
+    final newPassword = _newCtrl.text;
+    final confirm = _confirmCtrl.text;
+
+    final validationError = _validate(
+      current: current,
+      newPassword: newPassword,
+      confirm: confirm,
+    );
+    if (validationError != null) {
+      setState(() => _error = validationError);
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    String? error;
+    try {
+      error = await ref
+          .read(profileProvider.notifier)
+          .changePassword(current, newPassword);
+    } catch (_) {
+      error = 'Something went wrong. Please try again.';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _error = error;
+    });
+    if (error == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password changed successfully')),
+      );
+      context.pop();
+    }
+  }
+
+  String? _validate({
+    required String current,
+    required String newPassword,
+    required String confirm,
+  }) {
+    if (current.isEmpty) return 'Current password is required';
+    if (newPassword.isEmpty) return 'Password is required';
+    if (confirm.isEmpty) return 'Please confirm your password';
+    if (newPassword != confirm) return 'Passwords do not match';
+    if (newPassword.length < 8) return 'At least 8 characters';
+    if (!newPassword.contains(RegExp(r'[A-Z]'))) return 'Must contain uppercase';
+    if (!newPassword.contains(RegExp(r'[a-z]'))) return 'Must contain lowercase';
+    if (!newPassword.contains(RegExp(r'[0-9]'))) return 'Must contain digit';
+    return null;
+  }
+
+  void _onFieldChanged() {
+    ref.read(profileProvider.notifier).clearError();
+    if (_error != null) {
+      setState(() => _error = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(profileProvider);
-    final notifier = ref.read(profileProvider.notifier);
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(6),
@@ -30,7 +121,7 @@ class ChangePasswordScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
-            controller: currentCtrl,
+            controller: _currentCtrl,
             obscureText: true,
             decoration: InputDecoration(
               hintText: ' Current password',
@@ -39,11 +130,11 @@ class ChangePasswordScreen extends ConsumerWidget {
               enabledBorder: inputBorder,
             ),
             textInputAction: TextInputAction.next,
-            onChanged: (_) => notifier.clearError(),
+            onChanged: (_) => _onFieldChanged(),
           ),
           const SizedBox(height: Spacing.lg),
           TextField(
-            controller: newCtrl,
+            controller: _newCtrl,
             obscureText: true,
             decoration: InputDecoration(
               hintText: ' New password',
@@ -52,11 +143,11 @@ class ChangePasswordScreen extends ConsumerWidget {
               enabledBorder: inputBorder,
             ),
             textInputAction: TextInputAction.next,
-            onChanged: (_) => notifier.clearError(),
+            onChanged: (_) => _onFieldChanged(),
           ),
           const SizedBox(height: Spacing.lg),
           TextField(
-            controller: confirmCtrl,
+            controller: _confirmCtrl,
             obscureText: true,
             decoration: InputDecoration(
               hintText: ' Confirm new password',
@@ -65,35 +156,25 @@ class ChangePasswordScreen extends ConsumerWidget {
               enabledBorder: inputBorder,
             ),
             textInputAction: TextInputAction.done,
-            onChanged: (_) => notifier.clearError(),
+            onChanged: (_) => _onFieldChanged(),
           ),
           const SizedBox(height: Spacing.xl),
 
-          if (state.error != null)
+          if (_error != null || state.error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Text(state.error!,
-                  style: const TextStyle(color: FluxColors.error, fontSize: 13),
-                  textAlign: TextAlign.center),
+              child: Text(
+                _error ?? state.error!,
+                style: const TextStyle(
+                    color: FluxColors.error, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
             ),
 
           FluxButton(
             label: 'Update Password',
-            isLoading: state.isUpdating,
-            onTap: () async {
-              if (currentCtrl.text.isEmpty || newCtrl.text.isEmpty) return;
-              if (newCtrl.text != confirmCtrl.text) return;
-              final error = await notifier.changePassword(
-                currentCtrl.text,
-                newCtrl.text,
-              );
-              if (error == null && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Password changed successfully')),
-                );
-                context.pop();
-              }
-            },
+            isLoading: state.isUpdating || _submitting,
+            onTap: _submit,
           ),
         ],
       ),
