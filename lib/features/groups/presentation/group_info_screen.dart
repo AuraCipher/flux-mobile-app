@@ -78,6 +78,7 @@ class GroupInfoScreen extends ConsumerWidget {
                       fallbackIcon: Icons.group,
                       size: 96,
                       isGradient: false,
+    showRing: false,
                       fallbackColor: FluxColors.surfaceVariant,
                       fallbackIconColor: FluxColors.textDisabled,
                     ),

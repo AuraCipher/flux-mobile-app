@@ -9,6 +9,7 @@ class FluxAvatar extends StatelessWidget {
   final double size;
   final bool showOnline;
   final bool isGradient;
+  final bool showRing;
   final Color fallbackColor;
   final Color fallbackTextColor;
   final Color fallbackIconColor;
@@ -21,6 +22,7 @@ class FluxAvatar extends StatelessWidget {
     this.size = 44,
     this.showOnline = false,
     this.isGradient = true,
+    this.showRing = true,
     this.fallbackColor = FluxColors.card,
     this.fallbackTextColor = FluxColors.textPrimary,
     this.fallbackIconColor = FluxColors.textDisabled,
@@ -30,28 +32,62 @@ class FluxAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Ring for story/gradient look
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: isGradient
-                ? const LinearGradient(
-                    begin: Alignment.bottomLeft,
-                    end: Alignment.topRight,
-                    colors: FluxColors.gradient,
-                  )
-                : null,
-            color: isGradient ? null : FluxColors.card,
-          ),
-          padding: const EdgeInsets.all(2),
-          child: Container(
-            decoration: const BoxDecoration(
+        // Optional outer ring (gradient by default; neutral otherwise).
+        if (showRing)
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: FluxColors.background,
+              gradient: isGradient
+                  ? const LinearGradient(
+                      begin: Alignment.bottomLeft,
+                      end: Alignment.topRight,
+                      colors: FluxColors.gradient,
+                    )
+                  : null,
+              color: isGradient ? null : FluxColors.card,
             ),
             padding: const EdgeInsets.all(2),
+            child: Container(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: FluxColors.background,
+              ),
+              padding: const EdgeInsets.all(2),
+              child: ClipOval(
+                child: imageUrl != null
+                    ? CachedNetworkImage(
+                        imageUrl: imageUrl!,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        color: fallbackColor,
+                        alignment: Alignment.center,
+                        child: fallbackIcon != null
+                            ? Icon(
+                                fallbackIcon,
+                                color: fallbackIconColor,
+                                size: size * 0.5,
+                              )
+                            : Text(
+                                fallbackLetter.isEmpty
+                                    ? '?'
+                                    : fallbackLetter[0].toUpperCase(),
+                                style: TextStyle(
+                                  color: fallbackTextColor,
+                                  fontSize: size * 0.35,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            width: size,
+            height: size,
             child: ClipOval(
               child: imageUrl != null
                   ? CachedNetworkImage(
@@ -80,7 +116,6 @@ class FluxAvatar extends StatelessWidget {
                     ),
             ),
           ),
-        ),
 
         // Online indicator
         if (showOnline)

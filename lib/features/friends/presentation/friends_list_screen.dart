@@ -134,6 +134,7 @@ void _showFriendOptions(
                   fallbackLetter: friend.displayName ?? friend.username ?? '?',
                   size: 64,
                   isGradient: false,
+    showRing: false,
                   fallbackColor: FluxColors.accent,
                   fallbackTextColor: FluxColors.white,
                 ),
@@ -330,6 +331,7 @@ class _FriendTile extends StatelessWidget {
         isGradient: false,
         fallbackColor: FluxColors.accent,
         fallbackTextColor: FluxColors.white,
+        showRing: false,
       ),
       title: Text(
         friend.displayName ?? friend.username ?? 'Unknown',
@@ -395,6 +397,7 @@ class FriendPickerList extends ConsumerWidget {
                 isGradient: false,
                 fallbackColor: FluxColors.accent,
                 fallbackTextColor: FluxColors.white,
+                showRing: false,
               ),
               title: Text(name, style: const TextStyle(color: Color(0xFFF5F5F5), fontSize: 15)),
               subtitle: Text('@${f.username ?? ''}',

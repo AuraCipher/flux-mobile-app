@@ -256,6 +256,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                 fallbackLetter: user.displayOrUsername,
                 size: 48,
                 isGradient: false,
+    showRing: false,
                 fallbackColor: FluxColors.surfaceVariant,
                 fallbackTextColor: FluxColors.accent,
               ),

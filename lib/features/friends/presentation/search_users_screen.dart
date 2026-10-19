@@ -181,6 +181,7 @@ class _UserResultTile extends ConsumerWidget {
             fallbackLetter: user.displayName ?? user.username,
             size: 44,
             isGradient: false,
+    showRing: false,
             fallbackColor: FluxColors.accent,
             fallbackTextColor: FluxColors.white,
           ),

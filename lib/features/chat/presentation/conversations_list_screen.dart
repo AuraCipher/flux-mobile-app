@@ -93,6 +93,7 @@ class _ConvoTile extends ConsumerWidget {
                   fallbackIcon: isGroup ? Icons.group : Icons.person,
                   size: 56,
                   isGradient: false,
+    showRing: false,
                   fallbackColor: FluxColors.surfaceVariant,
                   fallbackIconColor: FluxColors.textDisabled,
                 ),
