@@ -64,7 +64,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             fallbackLetter: profile.username,
             size: 88,
             isGradient: false,
-    showRing: false,
+            showRing: false,
             fallbackColor: FluxColors.accent,
             fallbackTextColor: FluxColors.white,
           ),

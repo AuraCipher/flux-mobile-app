@@ -55,66 +55,14 @@ class FluxAvatar extends StatelessWidget {
                 color: FluxColors.background,
               ),
               padding: const EdgeInsets.all(2),
-              child: ClipOval(
-                child: imageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl!,
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        color: fallbackColor,
-                        alignment: Alignment.center,
-                        child: fallbackIcon != null
-                            ? Icon(
-                                fallbackIcon,
-                                color: fallbackIconColor,
-                                size: size * 0.5,
-                              )
-                            : Text(
-                                fallbackLetter.isEmpty
-                                    ? '?'
-                                    : fallbackLetter[0].toUpperCase(),
-                                style: TextStyle(
-                                  color: fallbackTextColor,
-                                  fontSize: size * 0.35,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-              ),
+              child: ClipOval(child: _content()),
             ),
           )
         else
           SizedBox(
             width: size,
             height: size,
-            child: ClipOval(
-              child: imageUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: imageUrl!,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      color: fallbackColor,
-                      alignment: Alignment.center,
-                      child: fallbackIcon != null
-                          ? Icon(
-                              fallbackIcon,
-                              color: fallbackIconColor,
-                              size: size * 0.5,
-                            )
-                          : Text(
-                              fallbackLetter.isEmpty
-                                  ? '?'
-                                  : fallbackLetter[0].toUpperCase(),
-                              style: TextStyle(
-                                color: fallbackTextColor,
-                                fontSize: size * 0.35,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-            ),
+            child: ClipOval(child: _content()),
           ),
 
         // Online indicator
@@ -137,5 +85,30 @@ class FluxAvatar extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  Widget _content() {
+    return imageUrl != null
+        ? CachedNetworkImage(imageUrl: imageUrl!, fit: BoxFit.cover)
+        : Container(
+            color: fallbackColor,
+            alignment: Alignment.center,
+            child: fallbackIcon != null
+                ? Icon(
+                    fallbackIcon,
+                    color: fallbackIconColor,
+                    size: size * 0.5,
+                  )
+                : Text(
+                    fallbackLetter.isEmpty
+                        ? '?'
+                        : fallbackLetter[0].toUpperCase(),
+                    style: TextStyle(
+                      color: fallbackTextColor,
+                      fontSize: size * 0.35,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          );
   }
 }

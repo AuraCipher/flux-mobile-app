@@ -134,7 +134,7 @@ void _showFriendOptions(
                   fallbackLetter: friend.displayName ?? friend.username ?? '?',
                   size: 64,
                   isGradient: false,
-    showRing: false,
+                  showRing: false,
                   fallbackColor: FluxColors.accent,
                   fallbackTextColor: FluxColors.white,
                 ),
