@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../storage/auth_storage.dart';
 import '../../features/auth/providers/auth_provider.dart' show authStateProvider;
@@ -44,12 +43,10 @@ final dioProvider = Provider<Dio>((ref) {
     },
   ));
 
-  // Log interceptor last (for debugging)
-  dio.interceptors.add(LogInterceptor(
-    requestBody: true,
-    responseBody: true,
-    logPrint: (obj) => debugPrint('[DIO] $obj'),
-  ));
+  // No HTTP log interceptor: it would print request/response bodies, the
+  // Authorization header, and set-cookie (refresh-token) headers through
+  // debugPrint — AUTH-02, docs/a13.md. Re-adding one must not log bodies,
+  // credentials, tokens, cookies, or query parameters.
 
   return dio;
 });
