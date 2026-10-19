@@ -320,6 +320,30 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets(
+      'raw non-ApiException throw maps to the generic failure message and clears loading',
+      (tester) async {
+    when(() => mockApiService.changePassword(any(), any()))
+        .thenThrow(StateError('synthetic raw failure'));
+
+    await _pumpScreen(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), _current);
+    await tester.enterText(find.byType(TextField).at(1), _strongNew);
+    await tester.enterText(find.byType(TextField).at(2), _strongNew);
+    await tester.pump();
+
+    await tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    // The provider's catch-alls convert any non-ApiException throw into the
+    // generic message; the screen renders it and never stays stuck loading.
+    expect(find.text('Something went wrong. Please try again.'),
+        findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    verify(() => mockApiService.changePassword(any(), any())).called(1);
+  });
+
   testWidgets('successful change shows the existing success feedback and pops',
       (tester) async {
     when(() => mockApiService.changePassword(any(), any()))
