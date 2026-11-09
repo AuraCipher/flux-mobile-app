@@ -5,12 +5,16 @@ class ApiException implements Exception {
   final String message;
   final int? statusCode;
   final String? code;
+  /// Offending field for field-level conflicts (e.g. signup 409 bodies carry
+  /// `field: 'email' | 'username'`).
+  final String? field;
   final Map<String, dynamic>? details;
 
   const ApiException({
     required this.message,
     this.statusCode,
     this.code,
+    this.field,
     this.details,
   });
 
@@ -29,6 +33,7 @@ class ApiException implements Exception {
         message: data['error'] as String? ?? 'An unexpected error occurred',
         statusCode: error.response?.statusCode,
         code: data['code'] as String?,
+        field: data['field'] as String?,
         details: data['details'] as Map<String, dynamic>?,
       );
     }

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flux/features/auth/presentation/signup/signup_screen.dart';
+import 'package:flux/features/auth/presentation/signup/signup_form.dart';
 import 'package:flux/features/auth/presentation/signup/verification_prompt_screen.dart';
+import 'package:flux/features/auth/presentation/widgets/flux_button.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/core/network/api_exception.dart';
@@ -116,6 +118,71 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Login Screen'), findsOneWidget);
+    });
+
+    testWidgets('duplicate username stays on signup with inline error',
+        (WidgetTester tester) async {
+      // Backend 409 body: { code: 'CONFLICT', field: 'username', ... }
+      when(() => mockApiService.signup(
+            email: any(named: 'email'),
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          )).thenThrow(const ApiException(
+        message: 'A user with this username already exists',
+        statusCode: 409,
+        code: 'CONFLICT',
+        field: 'username',
+      ));
+
+      await tester.pumpWidget(createSignupApp());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byType(TextField).at(0), 'newmail@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'taken_user');
+      await tester.enterText(find.byType(TextField).at(2), 'Password1');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(FluxButton));
+      await tester.pump();
+      await tester.pump();
+
+      // Inline error under the username field, no navigation to verify.
+      expect(find.text('This username is already taken'), findsOneWidget);
+      expect(find.byType(SignupForm), findsOneWidget);
+    });
+
+    testWidgets('duplicate email stays on signup with inline error',
+        (WidgetTester tester) async {
+      // Backend 409 body: { code: 'CONFLICT', field: 'email', ... }
+      when(() => mockApiService.signup(
+            email: any(named: 'email'),
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          )).thenThrow(const ApiException(
+        message: 'A user with this email already exists',
+        statusCode: 409,
+        code: 'CONFLICT',
+        field: 'email',
+      ));
+
+      await tester.pumpWidget(createSignupApp());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byType(TextField).at(0), 'taken@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'fresh_user');
+      await tester.enterText(find.byType(TextField).at(2), 'Password1');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(FluxButton));
+      await tester.pump();
+      await tester.pump();
+
+      // Inline error under the email field, no navigation to verify.
+      expect(find.text('An account with this email already exists'),
+          findsOneWidget);
+      expect(find.byType(SignupForm), findsOneWidget);
     });
   });
 }

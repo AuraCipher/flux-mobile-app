@@ -195,9 +195,26 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
       state = state.copyWith(isSubmitting: false);
       return true;
     } on ApiException catch (e) {
+      // The backend reports duplicate email/username as a 409 CONFLICT with a
+      // `field` discriminator — show it inline on the offending field instead
+      // of a general banner.
+      String? emailError;
+      String? usernameError;
+      if (e.isConflict) {
+        if (e.field == 'email') {
+          emailError = 'An account with this email already exists';
+        } else if (e.field == 'username') {
+          usernameError = 'This username is already taken';
+        }
+      }
       state = state.copyWith(
         isSubmitting: false,
-        generalError: _mapServerError(e),
+        emailError: emailError,
+        usernameError: usernameError,
+        generalError:
+            emailError == null && usernameError == null
+                ? _mapServerError(e)
+                : null,
       );
       return false;
     } catch (_) {
@@ -224,6 +241,8 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
 
   String _mapServerError(ApiException e) {
     switch (e.code) {
+      case 'CONFLICT':
+        return e.message;
       case 'EMAIL_EXISTS':
         return 'An account with this email already exists';
       case 'USERNAME_TAKEN':

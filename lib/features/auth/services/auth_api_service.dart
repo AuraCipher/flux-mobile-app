@@ -61,12 +61,31 @@ class AuthApiService {
 
   AuthApiService(this._dio);
 
+  /// The dio client deliberately accepts every status below 500 (so the 401
+  /// refresh can run in onResponse), which means 4xx responses arrive as
+  /// normal results. Every method must check the status itself — a 409 or
+  /// 400 body is not a success.
+  void _ensureOk(Response response) {
+    final status = response.statusCode ?? 0;
+    if (status >= 400) {
+      final data =
+          response.data is Map ? response.data as Map<String, dynamic> : null;
+      throw ApiException(
+        message: data?['error'] as String? ?? 'Request failed',
+        statusCode: status,
+        code: data?['code'] as String?,
+        field: data?['field'] as String?,
+      );
+    }
+  }
+
   Future<LoginResponse> login(String login, String password) async {
     try {
       final response = await _dio.post('/auth/login', data: {
         'login': login,
         'password': password,
       });
+      _ensureOk(response);
       return LoginResponse.fromJson(
           response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -80,11 +99,12 @@ class AuthApiService {
     required String password,
   }) async {
     try {
-      await _dio.post('/auth/signup', data: {
+      final response = await _dio.post('/auth/signup', data: {
         'email': email,
         'username': username,
         'password': password,
       });
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ?? const ApiException(message: 'Signup failed');
     }
@@ -92,7 +112,9 @@ class AuthApiService {
 
   Future<void> forgotPassword(String email) async {
     try {
-      await _dio.post('/auth/forgot-password', data: {'email': email});
+      final response =
+          await _dio.post('/auth/forgot-password', data: {'email': email});
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ?? const ApiException(message: 'Request failed');
     }
@@ -100,7 +122,9 @@ class AuthApiService {
 
   Future<void> resendVerification(String email) async {
     try {
-      await _dio.post('/auth/resend-verification', data: {'email': email});
+      final response =
+          await _dio.post('/auth/resend-verification', data: {'email': email});
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ?? const ApiException(message: 'Failed to resend verification');
     }
@@ -108,10 +132,11 @@ class AuthApiService {
 
   Future<void> resetPassword(String token, String password) async {
     try {
-      await _dio.post('/auth/reset-password', data: {
+      final response = await _dio.post('/auth/reset-password', data: {
         'token': token,
         'password': password,
       });
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ?? const ApiException(message: 'Password reset failed');
     }
@@ -123,8 +148,11 @@ class AuthApiService {
         '/auth/reset-password/validate',
         queryParameters: {'token': token},
       );
+      _ensureOk(response);
       final data = response.data['data'] as Map<String, dynamic>;
       return data['valid'] as bool? ?? false;
+    } on ApiException {
+      return false;
     } on DioException {
       return false;
     }
@@ -133,6 +161,7 @@ class AuthApiService {
   Future<UserProfile> getProfile() async {
     try {
       final response = await _dio.get('/auth/profile');
+      _ensureOk(response);
       return UserProfile.fromJson(
           response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -154,6 +183,7 @@ class AuthApiService {
       if (bio != null) body['bio'] = bio;
 
       final response = await _dio.put('/auth/profile', data: body);
+      _ensureOk(response);
       return UserProfile.fromJson(
           response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -165,10 +195,11 @@ class AuthApiService {
   Future<void> changePassword(
       String currentPassword, String newPassword) async {
     try {
-      await _dio.post('/auth/change-password', data: {
+      final response = await _dio.post('/auth/change-password', data: {
         'currentPassword': currentPassword,
         'newPassword': newPassword,
       });
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ??
           const ApiException(message: 'Failed to change password');
@@ -177,7 +208,9 @@ class AuthApiService {
 
   Future<void> deleteAccount(String password) async {
     try {
-      await _dio.delete('/auth/profile', data: {'password': password});
+      final response =
+          await _dio.delete('/auth/profile', data: {'password': password});
+      _ensureOk(response);
     } on DioException catch (e) {
       throw e.error ??
           const ApiException(message: 'Failed to delete account');
