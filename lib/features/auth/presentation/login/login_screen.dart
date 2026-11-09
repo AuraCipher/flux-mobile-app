@@ -1,14 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../providers/login_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import 'login_form.dart';
 
-class LoginScreen extends ConsumerWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Every entry starts a fresh form. The provider is a global singleton —
+    // without this, an error banner (and old field values) from a previous
+    // failed attempt reappears when returning to this screen, e.g. right
+    // after tapping "I've verified my email" on the verification prompt.
+    ref.read(loginProvider.notifier).reset();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Welcome back',
       subtitle: 'Log in to your account',
