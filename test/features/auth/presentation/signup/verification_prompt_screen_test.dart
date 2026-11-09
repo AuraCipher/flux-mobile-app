@@ -7,7 +7,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flux/features/auth/presentation/signup/verification_prompt_screen.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
-import 'package:flux/core/network/api_exception.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
 
@@ -62,13 +61,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump();
-  }
-
-  Widget createApp() {
-    return UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp.router(routerConfig: router),
-    );
   }
 
   setUpTest() {

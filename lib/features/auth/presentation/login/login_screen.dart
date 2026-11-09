@@ -20,7 +20,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // without this, an error banner (and old field values) from a previous
     // failed attempt reappears when returning to this screen, e.g. right
     // after tapping "I've verified my email" on the verification prompt.
-    ref.read(loginProvider.notifier).reset();
+    //
+    // initState runs while the widget tree is building, and Riverpod forbids
+    // modifying providers during that phase (crashes on logout → login mount).
+    // Schedule the reset for after the current build finishes instead.
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(loginProvider.notifier).reset();
+    });
   }
 
   @override
