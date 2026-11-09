@@ -1,7 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for API access in release builds (debug/profile get this via their own manifests) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Flux"
         android:name="${applicationName}"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".SplashActivity"
