@@ -104,32 +104,49 @@ class _VerifiedScreen extends StatelessWidget {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+  // The GoRouter must be created exactly ONCE. Watching authStateProvider
+  // directly recreated the router on every auth-state change — a failed
+  // login (loading → error) rebuilt the navigator, remounted the login
+  // screen, and the initState reset wiped the error banner a few ms after
+  // it appeared. Instead, feed auth changes to the router as a
+  // refreshListenable so redirects re-evaluate without recreating anything.
+  final authChanges = ValueNotifier<AsyncValue<AuthState>>(
+    ref.read(authStateProvider),
+  );
+  ref.listen(authStateProvider, (_, next) => authChanges.value = next);
+  ref.onDispose(authChanges.dispose);
 
   return GoRouter(
     initialLocation: '/',
+    refreshListenable: authChanges,
     redirect: (context, state) {
       if (state.uri.queryParameters['verified'] == 'true') {
         return '/verified';
       }
 
-      final currentAuth = authState.valueOrNull;
+      final auth = authChanges.value;
+      final currentAuth = auth.valueOrNull;
       final isLoggedIn = currentAuth is AuthStateAuthenticated;
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
+      final isSplash = state.matchedLocation == '/';
+      // True only before auth has EVER resolved (app startup) — not during a
+      // login attempt, whose previous (unauthenticated) value is preserved.
+      final isRestoring = auth.isLoading && currentAuth == null;
 
-      // Show splash while auth is initializing
-      if (authState.isLoading || isInitializing) {
-        if (state.matchedLocation != '/') return '/';
-        return null;
+      // Show splash while auth is initializing.
+      if (isInitializing || isRestoring) {
+        return isSplash ? null : '/';
       }
 
       // Not logged in → auth screens stay public; everything else → login.
       if (!isLoggedIn && !isAuthRoute) return '/auth/login';
 
       // Logged in and on auth/splash → go to main shell
-      if (isLoggedIn && (isAuthRoute || state.matchedLocation == '/')) return '/shell';
+      if (isLoggedIn && (isAuthRoute || isSplash)) return '/shell';
 
+      // Stay put — including while a login attempt is loading or failed, so
+      // the form's own spinner and error banner stay visible.
       return null;
     },
     routes: [
