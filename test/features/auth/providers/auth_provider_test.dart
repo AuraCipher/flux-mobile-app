@@ -142,7 +142,7 @@ void main() {
       await container
           .read(authStateProvider.notifier)
           .login('test@flux.test', 'wrong')
-          .catchError((_) => false);
+          .catchError((_) => null);
 
       final authState = container.read(authStateProvider);
       expect(authState.hasError, isTrue);
@@ -183,6 +183,45 @@ void main() {
 
       final authState = container.read(authStateProvider);
       expect(authState.valueOrNull, isA<AuthStateUnauthenticated>());
+    });
+
+    test('recoverAndLogin restores the account then authenticates',
+        () async {
+      when(() => mockRepository.refresh()).thenThrow(
+        AuthException('No refresh token', 'NO_REFRESH_TOKEN'),
+      );
+
+      var recoverCalls = 0;
+      when(() => mockRepository.recoverAccount(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          )).thenAnswer((_) async {
+        recoverCalls++;
+      });
+
+      when(() => mockRepository.login(any(), any())).thenAnswer(
+        (_) async => AuthLoginResult(
+          accessToken: 'at',
+          refreshToken: 'rt',
+          user: {'id': '1', 'email': 'a@b.com', 'username': 'u'},
+        ),
+      );
+
+      final container = createContainer(
+        storage: createTestAuthStorage(),
+      );
+      addTearDown(container.dispose);
+
+      await container.read(authStateProvider.future);
+      await container
+          .read(authStateProvider.notifier)
+          .recoverAndLogin('a@b.com', 'password');
+
+      expect(recoverCalls, 1);
+      expect(
+        container.read(authStateProvider).valueOrNull,
+        isA<AuthStateAuthenticated>(),
+      );
     });
   });
 }

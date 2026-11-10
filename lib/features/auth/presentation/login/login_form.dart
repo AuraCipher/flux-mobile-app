@@ -16,17 +16,12 @@ class LoginForm extends ConsumerWidget {
     final state    = ref.watch(loginProvider);
     final notifier = ref.read(loginProvider.notifier);
 
-    // One-time notice: this login just restored a deleted account
-    // (soft-delete recovery window).
+    // Recovery dialog: this login hit a soft-deleted account (7-day window).
+    // Explain both outcomes and let the user choose.
     ref.listen<LoginFormState>(loginProvider, (prev, next) {
-      final recovered = next.wasRecovered && !(prev?.wasRecovered ?? false);
-      if (!next.isSubmitting && recovered) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Your account has been reactivated.'),
-            duration: Duration(seconds: 4),
-          ),
-        );
+      final show = next.requiresRecovery && !(prev?.requiresRecovery ?? false);
+      if (show) {
+        _showRecoveryDialog(context, ref.read(loginProvider.notifier));
       }
     });
 
@@ -96,6 +91,40 @@ class LoginForm extends ConsumerWidget {
       HapticFeedback.lightImpact();
       notifier.submit();
     }
+  }
+
+  void _showRecoveryDialog(BuildContext context, LoginNotifier notifier) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Account scheduled for deletion'),
+        content: const Text(
+          'This account was deactivated and will be permanently deleted 7 '
+          'days after deactivation.\n\n'
+          '• Log in & restore — your account is reactivated immediately and '
+          'everything comes back.\n'
+          '• Cancel — nothing changes. The account stays deactivated and is '
+          'deleted when the window ends.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              notifier.dismissRecovery();
+            },
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              notifier.confirmRecovery();
+            },
+            child: const Text('Log in & restore'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

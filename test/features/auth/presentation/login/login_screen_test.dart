@@ -135,7 +135,7 @@ void main() {
       expect(find.text('Join Flux and start chatting'), findsOneWidget);
     });
 
-    testWidgets('successful login navigates to shell without notice',
+    testWidgets('successful login navigates to shell without dialog',
         (WidgetTester tester) async {
       when(() => mockRepository.login(any(), any())).thenAnswer(
         (_) async => AuthLoginResult(
@@ -150,17 +150,61 @@ void main() {
       await submitLogin(tester);
 
       expect(find.text('Shell'), findsOneWidget);
-      expect(find.text('Your account has been reactivated.'), findsNothing);
+      expect(find.text('Account scheduled for deletion'), findsNothing);
     });
 
-    testWidgets('login restoring a deleted account shows reactivation notice',
+    testWidgets(
+        'login to deleted account shows recovery dialog; restore logs in',
         (WidgetTester tester) async {
-      when(() => mockRepository.login(any(), any())).thenAnswer(
-        (_) async => AuthLoginResult(
+      var loginCalls = 0;
+      when(() => mockRepository.login(any(), any())).thenAnswer((_) async {
+        loginCalls++;
+        if (loginCalls == 1) {
+          throw AuthException(
+            'This account is scheduled for deletion.',
+            'REQUIRES_RECOVERY',
+            'e@x.dev',
+          );
+        }
+        return AuthLoginResult(
           accessToken: 'at',
           refreshToken: 'rt',
           user: {'id': 'u1', 'email': 'e@x.dev', 'username': 'u'},
-          wasRecovered: true,
+        );
+      });
+      when(() => mockRepository.recoverAccount(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          )).thenAnswer((_) async => ());
+
+      await tester.pumpWidget(createLoginApp(createContainer()));
+      await tester.pumpAndSettle();
+      await submitLogin(tester);
+
+      // Dialog explains both outcomes and offers the choice
+      expect(find.text('Account scheduled for deletion'), findsOneWidget);
+      expect(find.text('Log in & restore'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+
+      await tester.tap(find.text('Log in & restore'));
+      await tester.pumpAndSettle();
+
+      // Restored + logged in fresh → shell
+      expect(find.text('Shell'), findsOneWidget);
+      verify(() => mockRepository.recoverAccount(
+            email: 'e@x.dev',
+            password: 'Password123',
+          )).called(1);
+      expect(loginCalls, 2);
+    });
+
+    testWidgets('cancelling the recovery dialog stays on login',
+        (WidgetTester tester) async {
+      when(() => mockRepository.login(any(), any())).thenThrow(
+        AuthException(
+          'This account is scheduled for deletion.',
+          'REQUIRES_RECOVERY',
+          'e@x.dev',
         ),
       );
 
@@ -168,7 +212,18 @@ void main() {
       await tester.pumpAndSettle();
       await submitLogin(tester);
 
-      expect(find.text('Your account has been reactivated.'), findsOneWidget);
+      expect(find.text('Account scheduled for deletion'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Nothing changed — still on the login form, no recover call
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Shell'), findsNothing);
+      verifyNever(() => mockRepository.recoverAccount(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ));
     });
   });
 }

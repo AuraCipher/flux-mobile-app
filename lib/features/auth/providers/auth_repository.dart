@@ -22,23 +22,24 @@ class AuthRepository {
 
       // Soft-deleted account logging in inside the 7-day recovery window:
       // the backend issues tokens but flags the session with
-      // requiresRecovery. Restore the account transparently (Instagram-style)
-      // — recovery only clears the deleted flags, so the issued tokens stay
-      // valid. Without this the user would land in the app with a session
-      // every request 404s on.
-      var wasRecovered = false;
+      // requiresRecovery. Do NOT auto-restore — surface the choice to the
+      // user via the login screen's dialog. The email from the response is
+      // needed by /auth/recover when the user confirms (they may have typed
+      // a username to log in).
       if (data['requiresRecovery'] == true) {
         final email =
             (data['user'] as Map<String, dynamic>)['email'] as String?;
-        await _recoverAccount(email: email ?? '', password: password);
-        wasRecovered = true;
+        throw AuthException(
+          'This account is scheduled for deletion.',
+          'REQUIRES_RECOVERY',
+          email,
+        );
       }
 
       return AuthLoginResult(
         accessToken: data['accessToken'] as String,
         refreshToken: data['refreshToken'] as String? ?? _extractRefreshToken(response) ?? '',
         user: data['user'] as Map<String, dynamic>,
-        wasRecovered: wasRecovered,
       );
     }
 
@@ -48,7 +49,7 @@ class AuthRepository {
   /// Restores a soft-deleted account (7-day recovery window).
   /// Throws [AuthException] if recovery is rejected (wrong password,
   /// window expired, nothing to recover).
-  Future<void> _recoverAccount({
+  Future<void> recoverAccount({
     required String email,
     required String password,
   }) async {
@@ -141,14 +142,10 @@ class AuthLoginResult {
   final String refreshToken;
   final Map<String, dynamic> user;
 
-  /// True when this login restored a soft-deleted account (7-day window).
-  final bool wasRecovered;
-
   AuthLoginResult({
     required this.accessToken,
     required this.refreshToken,
     required this.user,
-    this.wasRecovered = false,
   });
 }
 
@@ -161,7 +158,12 @@ class AuthRefreshResult {
 class AuthException implements Exception {
   final String message;
   final String? code;
-  AuthException(this.message, [this.code]);
+
+  /// Extra context for specific codes — e.g. REQUIRES_RECOVERY carries the
+  /// account email (the user may have logged in with their username).
+  final String? email;
+
+  AuthException(this.message, [this.code, this.email]);
 
   @override
   String toString() => 'AuthException($code): $message';

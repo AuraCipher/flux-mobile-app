@@ -16,8 +16,12 @@ class LoginFormState {
   final bool passwordTouched;
   final bool verificationRequired;
 
-  /// True when this login restored a soft-deleted account (7-day window).
-  final bool wasRecovered;
+  /// True when the last login hit a soft-deleted account (7-day window) and
+  /// the recovery dialog should be shown.
+  final bool requiresRecovery;
+
+  /// Account email for the recovery call (user may have logged in by username).
+  final String? recoveryEmail;
 
   const LoginFormState({
     this.login = '',
@@ -30,7 +34,8 @@ class LoginFormState {
     this.loginTouched = false,
     this.passwordTouched = false,
     this.verificationRequired = false,
-    this.wasRecovered = false,
+    this.requiresRecovery = false,
+    this.recoveryEmail,
   });
 
   LoginFormState copyWith({
@@ -44,7 +49,8 @@ class LoginFormState {
     bool? loginTouched,
     bool? passwordTouched,
     bool? verificationRequired,
-    bool? wasRecovered,
+    bool? requiresRecovery,
+    String? recoveryEmail,
   }) {
     return LoginFormState(
       login: login ?? this.login,
@@ -57,7 +63,8 @@ class LoginFormState {
       loginTouched: loginTouched ?? this.loginTouched,
       passwordTouched: passwordTouched ?? this.passwordTouched,
       verificationRequired: verificationRequired ?? this.verificationRequired,
-      wasRecovered: wasRecovered ?? this.wasRecovered,
+      requiresRecovery: requiresRecovery ?? this.requiresRecovery,
+      recoveryEmail: recoveryEmail ?? this.recoveryEmail,
     );
   }
 }
@@ -98,12 +105,12 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
       isSubmitting: true,
       generalError: null,
       verificationRequired: false,
-      wasRecovered: false,
+      requiresRecovery: false,
     );
 
     try {
       // Remember-me is always on (Instagram-style — persist tokens by default)
-      final wasRecovered = await _authNotifier.login(
+      await _authNotifier.login(
         state.login.trim(),
         state.password,
         persist: true,
@@ -111,9 +118,20 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
 
       await _authStorage.setRememberMe(true);
 
-      state = state.copyWith(isSubmitting: false, wasRecovered: wasRecovered);
+      state = state.copyWith(isSubmitting: false);
       return true;
     } on AuthException catch (e) {
+      if (e.code == 'REQUIRES_RECOVERY') {
+        // Deleted account inside the 7-day window — show the recovery
+        // dialog instead of an error banner.
+        state = state.copyWith(
+          isSubmitting: false,
+          requiresRecovery: true,
+          recoveryEmail: e.email,
+          generalError: null,
+        );
+        return false;
+      }
       state = state.copyWith(
         isSubmitting: false,
         generalError: e.message,
@@ -135,6 +153,43 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
       );
       return false;
     }
+  }
+
+  /// User confirmed the recovery dialog: restore the account, then log in
+  /// normally with the credentials already on the form.
+  Future<bool> confirmRecovery() async {
+    state = state.copyWith(
+      isSubmitting: true,
+      generalError: null,
+      requiresRecovery: false,
+    );
+    try {
+      await _authNotifier.recoverAndLogin(
+        state.recoveryEmail ?? '',
+        state.password,
+      );
+      await _authStorage.setRememberMe(true);
+      state = state.copyWith(isSubmitting: false);
+      return true;
+    } on AuthException catch (e) {
+      state = state.copyWith(isSubmitting: false, generalError: e.message);
+      return false;
+    } on ApiException catch (e) {
+      state = state.copyWith(isSubmitting: false, generalError: _mapError(e));
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        isSubmitting: false,
+        generalError: 'Something went wrong. Please try again.',
+      );
+      return false;
+    }
+  }
+
+  /// User declined the recovery dialog: stay on the form, nothing changes.
+  /// The account stays deactivated and is anonymized when the window ends.
+  void dismissRecovery() {
+    state = state.copyWith(requiresRecovery: false, isSubmitting: false);
   }
 
   String _mapError(ApiException e) {
