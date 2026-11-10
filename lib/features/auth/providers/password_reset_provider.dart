@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../shared/password_policy.dart';
 import '../services/auth_api_service.dart';
 
 enum PasswordResetStep { email, sent, token, success }
@@ -167,27 +168,9 @@ class PasswordResetNotifier extends StateNotifier<PasswordResetState> {
       state = state.copyWith(passwordError: 'Password is required');
       return;
     }
-    if (state.password.length < 8) {
-      state = state.copyWith(passwordError: 'At least 8 characters');
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[A-Z]'))) {
-      state = state.copyWith(passwordError: 'Must contain uppercase');
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[a-z]'))) {
-      state = state.copyWith(passwordError: 'Must contain lowercase');
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[0-9]'))) {
-      state = state.copyWith(passwordError: 'Must contain a digit');
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[^a-zA-Z0-9]'))) {
-      state = state.copyWith(passwordError: 'Must contain a special character');
-      return;
-    }
-    state = state.copyWith(passwordError: null);
+    state = state.copyWith(
+      passwordError: PasswordPolicy.firstError(state.password),
+    );
   }
 
   void _validateConfirm() {
@@ -205,11 +188,7 @@ class PasswordResetNotifier extends StateNotifier<PasswordResetState> {
 
   void _updateFormValid() {
     final tokenOk = _hex64Regex.hasMatch(state.token);
-    final passwordOk = state.password.length >= 8 &&
-        state.password.contains(RegExp(r'[A-Z]')) &&
-        state.password.contains(RegExp(r'[a-z]')) &&
-        state.password.contains(RegExp(r'[0-9]')) &&
-        state.password.contains(RegExp(r'[^a-zA-Z0-9]'));
+    final passwordOk = PasswordPolicy.isSatisfied(state.password);
     final confirmOk = state.confirmPassword == state.password &&
         state.confirmPassword.isNotEmpty;
     // Preserve field errors: copyWith assigns error fields unconditionally,

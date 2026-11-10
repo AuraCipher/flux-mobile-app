@@ -177,10 +177,10 @@ void main() {
     await _pumpScreen(tester);
 
     const cases = {
-      'Aa123': 'At least 8 characters',
-      'password123': 'Must contain uppercase',
-      'PASSWORD123': 'Must contain lowercase',
-      'Passwordx': 'Must contain digit',
+      'Aa123': 'Password must be at least 8 characters',
+      'password123': 'Must contain an uppercase letter',
+      'PASSWORD123': 'Must contain a lowercase letter',
+      'Passwordx': 'Must contain a digit',
       'Password1x': 'Must contain a special character',
     };
 

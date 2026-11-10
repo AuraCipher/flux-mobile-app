@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
+import '../../../../shared/password_policy.dart';
 import '../../providers/profile_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/flux_button.dart';
@@ -92,14 +93,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     if (newPassword.isEmpty) return 'Password is required';
     if (confirm.isEmpty) return 'Please confirm your password';
     if (newPassword != confirm) return 'Passwords do not match';
-    if (newPassword.length < 8) return 'At least 8 characters';
-    if (!newPassword.contains(RegExp(r'[A-Z]'))) return 'Must contain uppercase';
-    if (!newPassword.contains(RegExp(r'[a-z]'))) return 'Must contain lowercase';
-    if (!newPassword.contains(RegExp(r'[0-9]'))) return 'Must contain digit';
-    if (!newPassword.contains(RegExp(r'[^a-zA-Z0-9]'))) {
-      return 'Must contain a special character';
-    }
-    return null;
+    return PasswordPolicy.firstError(newPassword);
   }
 
   void _onFieldChanged() {

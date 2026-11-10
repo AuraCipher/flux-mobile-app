@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/colors.dart';
 import '../../app/spacing.dart';
+import '../password_policy.dart';
 
 /// Compact live checklist of the password policy. Renders one row per
 /// requirement; a row brightens and gains a filled check once its rule is
@@ -10,17 +11,9 @@ class FluxPasswordRequirements extends StatelessWidget {
 
   const FluxPasswordRequirements({super.key, required this.password});
 
-  static final _specialCharRegex = RegExp(r'[^a-zA-Z0-9]');
-
   @override
   Widget build(BuildContext context) {
-    final requirements = <(String, bool)>[
-      ('8+ characters', password.length >= 8),
-      ('Uppercase letter', password.contains(RegExp(r'[A-Z]'))),
-      ('Lowercase letter', password.contains(RegExp(r'[a-z]'))),
-      ('Number', password.contains(RegExp(r'[0-9]'))),
-      ('Special character', _specialCharRegex.hasMatch(password)),
-    ];
+    final requirements = PasswordPolicy.requirements(password);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

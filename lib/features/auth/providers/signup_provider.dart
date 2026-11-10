@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../shared/password_policy.dart';
 import '../services/auth_api_service.dart';
 
 class SignupFormState {
@@ -171,35 +172,9 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
       state = state.copyWith(passwordError: 'Password is required');
       return;
     }
-    if (state.password.length < 8) {
-      state = state.copyWith(
-        passwordError: 'Password must be at least 8 characters',
-      );
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[A-Z]'))) {
-      state = state.copyWith(
-        passwordError: 'Must contain an uppercase letter',
-      );
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[a-z]'))) {
-      state = state.copyWith(
-        passwordError: 'Must contain a lowercase letter',
-      );
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[0-9]'))) {
-      state = state.copyWith(passwordError: 'Must contain a digit');
-      return;
-    }
-    if (!state.password.contains(RegExp(r'[^a-zA-Z0-9]'))) {
-      state = state.copyWith(
-        passwordError: 'Must contain a special character',
-      );
-      return;
-    }
-    state = state.copyWith(passwordError: null);
+    state = state.copyWith(
+      passwordError: PasswordPolicy.firstError(state.password),
+    );
   }
 
   void _validateConfirm() {
@@ -220,11 +195,7 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
     final usernameOk = state.username.length >= 3 &&
         state.username.length <= 30 &&
         _usernameRegex.hasMatch(state.username);
-    final passwordOk = state.password.length >= 8 &&
-        state.password.contains(RegExp(r'[A-Z]')) &&
-        state.password.contains(RegExp(r'[a-z]')) &&
-        state.password.contains(RegExp(r'[0-9]')) &&
-        state.password.contains(RegExp(r'[^a-zA-Z0-9]'));
+    final passwordOk = PasswordPolicy.isSatisfied(state.password);
     final confirmOk = state.confirmPassword == state.password &&
         state.confirmPassword.isNotEmpty;
     // Preserve field errors: copyWith assigns error fields unconditionally,
