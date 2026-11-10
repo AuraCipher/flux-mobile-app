@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/storage/auth_storage.dart';
 
 class AuthRepository {
@@ -18,14 +19,57 @@ class AuthRepository {
 
     if (response.statusCode == 200) {
       final data = response.data['data'] as Map<String, dynamic>;
+
+      // Soft-deleted account logging in inside the 7-day recovery window:
+      // the backend issues tokens but flags the session with
+      // requiresRecovery. Restore the account transparently (Instagram-style)
+      // — recovery only clears the deleted flags, so the issued tokens stay
+      // valid. Without this the user would land in the app with a session
+      // every request 404s on.
+      var wasRecovered = false;
+      if (data['requiresRecovery'] == true) {
+        final email =
+            (data['user'] as Map<String, dynamic>)['email'] as String?;
+        await _recoverAccount(email: email ?? '', password: password);
+        wasRecovered = true;
+      }
+
       return AuthLoginResult(
         accessToken: data['accessToken'] as String,
         refreshToken: data['refreshToken'] as String? ?? _extractRefreshToken(response) ?? '',
         user: data['user'] as Map<String, dynamic>,
+        wasRecovered: wasRecovered,
       );
     }
 
     throw _parseError(response);
+  }
+
+  /// Restores a soft-deleted account (7-day recovery window).
+  /// Throws [AuthException] if recovery is rejected (wrong password,
+  /// window expired, nothing to recover).
+  Future<void> _recoverAccount({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _dio.post('/auth/recover', data: {
+        'email': email,
+        'password': password,
+      });
+      if (response.statusCode != 200) {
+        throw _parseError(response);
+      }
+    } on DioException catch (e) {
+      final err = e.error;
+      if (err is ApiException) {
+        throw AuthException(err.message, err.code);
+      }
+      throw AuthException(
+        'Unable to reactivate your account. Please try again.',
+        'RECOVERY_FAILED',
+      );
+    }
   }
 
   /// Refresh access token using stored refresh token.
@@ -96,10 +140,15 @@ class AuthLoginResult {
   final String accessToken;
   final String refreshToken;
   final Map<String, dynamic> user;
+
+  /// True when this login restored a soft-deleted account (7-day window).
+  final bool wasRecovered;
+
   AuthLoginResult({
     required this.accessToken,
     required this.refreshToken,
     required this.user,
+    this.wasRecovered = false,
   });
 }
 

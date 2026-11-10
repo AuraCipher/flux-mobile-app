@@ -116,7 +116,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     }
   }
 
-  Future<void> login(String login, String password, {bool persist = true}) async {
+  /// Returns true when this login restored a previously deleted account
+  /// (soft-delete recovery window), so the UI can surface a notice.
+  Future<bool> login(String login, String password, {bool persist = true}) async {
     state = const AsyncLoading();
     try {
       final repository = ref.read(authRepositoryProvider);
@@ -142,6 +144,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           isStale: false,
         ),
       );
+      return result.wasRecovered;
     } catch (e, st) {
       state = AsyncError(e, st);
       rethrow;

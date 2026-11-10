@@ -16,6 +16,9 @@ class LoginFormState {
   final bool passwordTouched;
   final bool verificationRequired;
 
+  /// True when this login restored a soft-deleted account (7-day window).
+  final bool wasRecovered;
+
   const LoginFormState({
     this.login = '',
     this.password = '',
@@ -27,6 +30,7 @@ class LoginFormState {
     this.loginTouched = false,
     this.passwordTouched = false,
     this.verificationRequired = false,
+    this.wasRecovered = false,
   });
 
   LoginFormState copyWith({
@@ -40,6 +44,7 @@ class LoginFormState {
     bool? loginTouched,
     bool? passwordTouched,
     bool? verificationRequired,
+    bool? wasRecovered,
   }) {
     return LoginFormState(
       login: login ?? this.login,
@@ -52,6 +57,7 @@ class LoginFormState {
       loginTouched: loginTouched ?? this.loginTouched,
       passwordTouched: passwordTouched ?? this.passwordTouched,
       verificationRequired: verificationRequired ?? this.verificationRequired,
+      wasRecovered: wasRecovered ?? this.wasRecovered,
     );
   }
 }
@@ -92,11 +98,12 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
       isSubmitting: true,
       generalError: null,
       verificationRequired: false,
+      wasRecovered: false,
     );
 
     try {
       // Remember-me is always on (Instagram-style — persist tokens by default)
-      await _authNotifier.login(
+      final wasRecovered = await _authNotifier.login(
         state.login.trim(),
         state.password,
         persist: true,
@@ -104,7 +111,7 @@ class LoginNotifier extends StateNotifier<LoginFormState> {
 
       await _authStorage.setRememberMe(true);
 
-      state = state.copyWith(isSubmitting: false);
+      state = state.copyWith(isSubmitting: false, wasRecovered: wasRecovered);
       return true;
     } on AuthException catch (e) {
       state = state.copyWith(

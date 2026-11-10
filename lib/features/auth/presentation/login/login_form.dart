@@ -16,6 +16,20 @@ class LoginForm extends ConsumerWidget {
     final state    = ref.watch(loginProvider);
     final notifier = ref.read(loginProvider.notifier);
 
+    // One-time notice: this login just restored a deleted account
+    // (soft-delete recovery window).
+    ref.listen<LoginFormState>(loginProvider, (prev, next) {
+      final recovered = next.wasRecovered && !(prev?.wasRecovered ?? false);
+      if (!next.isSubmitting && recovered) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your account has been reactivated.'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    });
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
