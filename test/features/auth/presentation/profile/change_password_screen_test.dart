@@ -26,7 +26,7 @@ late MockAuthRepository mockRepository;
 
 /// Synthetic credentials only — no real values anywhere.
 const _current = 'Password123!';
-const _strongNew = 'NewPassw0rd9';
+const _strongNew = 'NewPassw0rd9!';
 const _mismatched = 'Different1A';
 
 Widget _profileStub(BuildContext context) => Scaffold(
@@ -92,6 +92,10 @@ void main() {
   });
 
   Future<void> tapSubmit(WidgetTester tester) async {
+    // The button can sit below the fold once the requirements checklist and
+    // error text are shown; bring it on-screen before tapping.
+    await tester.ensureVisible(find.text('Update Password'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Update Password'));
     await tester.pump();
   }
@@ -177,6 +181,7 @@ void main() {
       'password123': 'Must contain uppercase',
       'PASSWORD123': 'Must contain lowercase',
       'Passwordx': 'Must contain digit',
+      'Password1x': 'Must contain a special character',
     };
 
     for (final entry in cases.entries) {

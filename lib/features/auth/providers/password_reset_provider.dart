@@ -136,6 +136,9 @@ class PasswordResetNotifier extends StateNotifier<PasswordResetState> {
   void onPasswordChanged(String value) {
     state = state.copyWith(password: value, passwordTouched: true, generalError: null);
     _validatePassword();
+    // Re-check confirm so an edited password surfaces a mismatch instead of
+    // silently disabling the button (only fires once confirm was touched).
+    _validateConfirm();
     _updateFormValid();
   }
 
@@ -180,6 +183,10 @@ class PasswordResetNotifier extends StateNotifier<PasswordResetState> {
       state = state.copyWith(passwordError: 'Must contain a digit');
       return;
     }
+    if (!state.password.contains(RegExp(r'[^a-zA-Z0-9]'))) {
+      state = state.copyWith(passwordError: 'Must contain a special character');
+      return;
+    }
     state = state.copyWith(passwordError: null);
   }
 
@@ -201,10 +208,19 @@ class PasswordResetNotifier extends StateNotifier<PasswordResetState> {
     final passwordOk = state.password.length >= 8 &&
         state.password.contains(RegExp(r'[A-Z]')) &&
         state.password.contains(RegExp(r'[a-z]')) &&
-        state.password.contains(RegExp(r'[0-9]'));
+        state.password.contains(RegExp(r'[0-9]')) &&
+        state.password.contains(RegExp(r'[^a-zA-Z0-9]'));
     final confirmOk = state.confirmPassword == state.password &&
         state.confirmPassword.isNotEmpty;
-    state = state.copyWith(isFormValid: tokenOk && passwordOk && confirmOk);
+    // Preserve field errors: copyWith assigns error fields unconditionally,
+    // so recompute validity without clearing what the validators set.
+    state = state.copyWith(
+      emailError: state.emailError,
+      tokenError: state.tokenError,
+      passwordError: state.passwordError,
+      confirmError: state.confirmError,
+      isFormValid: tokenOk && passwordOk && confirmOk,
+    );
   }
 
   Future<void> submitReset() async {

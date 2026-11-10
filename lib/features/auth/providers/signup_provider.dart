@@ -6,58 +6,70 @@ class SignupFormState {
   final String email;
   final String username;
   final String password;
+  final String confirmPassword;
   final bool isSubmitting;
   final String? emailError;
   final String? usernameError;
   final String? passwordError;
+  final String? confirmError;
   final String? generalError;
   final bool isFormValid;
   final bool emailTouched;
   final bool usernameTouched;
   final bool passwordTouched;
+  final bool confirmTouched;
 
   const SignupFormState({
     this.email = '',
     this.username = '',
     this.password = '',
+    this.confirmPassword = '',
     this.isSubmitting = false,
     this.emailError,
     this.usernameError,
     this.passwordError,
+    this.confirmError,
     this.generalError,
     this.isFormValid = false,
     this.emailTouched = false,
     this.usernameTouched = false,
     this.passwordTouched = false,
+    this.confirmTouched = false,
   });
 
   SignupFormState copyWith({
     String? email,
     String? username,
     String? password,
+    String? confirmPassword,
     bool? isSubmitting,
     String? emailError,
     String? usernameError,
     String? passwordError,
+    String? confirmError,
     String? generalError,
     bool? isFormValid,
     bool? emailTouched,
     bool? usernameTouched,
     bool? passwordTouched,
+    bool? confirmTouched,
   }) {
     return SignupFormState(
       email: email ?? this.email,
       username: username ?? this.username,
       password: password ?? this.password,
+      confirmPassword: confirmPassword ?? this.confirmPassword,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       emailError: emailError,
       usernameError: usernameError,
       passwordError: passwordError,
+      confirmError: confirmError,
       generalError: generalError,
       isFormValid: isFormValid ?? this.isFormValid,
       emailTouched: emailTouched ?? this.emailTouched,
       usernameTouched: usernameTouched ?? this.usernameTouched,
       passwordTouched: passwordTouched ?? this.passwordTouched,
+      confirmTouched: confirmTouched ?? this.confirmTouched,
     );
   }
 }
@@ -93,6 +105,19 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
       generalError: null,
     );
     _validatePassword();
+    // Re-check confirm so an edited password surfaces a mismatch instead of
+    // silently disabling the button (only fires once confirm was touched).
+    _validateConfirm();
+    _updateFormValid();
+  }
+
+  void onConfirmChanged(String value) {
+    state = state.copyWith(
+      confirmPassword: value,
+      confirmTouched: true,
+      generalError: null,
+    );
+    _validateConfirm();
     _updateFormValid();
   }
 
@@ -168,7 +193,26 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
       state = state.copyWith(passwordError: 'Must contain a digit');
       return;
     }
+    if (!state.password.contains(RegExp(r'[^a-zA-Z0-9]'))) {
+      state = state.copyWith(
+        passwordError: 'Must contain a special character',
+      );
+      return;
+    }
     state = state.copyWith(passwordError: null);
+  }
+
+  void _validateConfirm() {
+    if (!state.confirmTouched) return;
+    if (state.confirmPassword.isEmpty) {
+      state = state.copyWith(confirmError: 'Please confirm your password');
+      return;
+    }
+    if (state.confirmPassword != state.password) {
+      state = state.copyWith(confirmError: 'Passwords do not match');
+      return;
+    }
+    state = state.copyWith(confirmError: null);
   }
 
   void _updateFormValid() {
@@ -179,8 +223,19 @@ class SignupNotifier extends StateNotifier<SignupFormState> {
     final passwordOk = state.password.length >= 8 &&
         state.password.contains(RegExp(r'[A-Z]')) &&
         state.password.contains(RegExp(r'[a-z]')) &&
-        state.password.contains(RegExp(r'[0-9]'));
-    state = state.copyWith(isFormValid: emailOk && usernameOk && passwordOk);
+        state.password.contains(RegExp(r'[0-9]')) &&
+        state.password.contains(RegExp(r'[^a-zA-Z0-9]'));
+    final confirmOk = state.confirmPassword == state.password &&
+        state.confirmPassword.isNotEmpty;
+    // Preserve field errors: copyWith assigns error fields unconditionally,
+    // so recompute validity without clearing what the validators set.
+    state = state.copyWith(
+      emailError: state.emailError,
+      usernameError: state.usernameError,
+      passwordError: state.passwordError,
+      confirmError: state.confirmError,
+      isFormValid: emailOk && usernameOk && passwordOk && confirmOk,
+    );
   }
 
   Future<bool> submit() async {

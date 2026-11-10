@@ -5,6 +5,7 @@ import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
 import '../../providers/signup_provider.dart';
 import '../../../../shared/widgets/flux_text_field.dart';
+import '../../../../shared/widgets/flux_password_requirements.dart';
 import '../widgets/flux_button.dart';
 
 class SignupForm extends ConsumerWidget {
@@ -45,10 +46,23 @@ class SignupForm extends ConsumerWidget {
           FluxTextField(
             hint: ' Password',
             obscureText: true,
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.next,
             enabled: !state.isSubmitting,
             errorText: state.passwordTouched ? state.passwordError : null,
             onChanged: notifier.onPasswordChanged,
+          ),
+          const SizedBox(height: Spacing.sm),
+          FluxPasswordRequirements(password: state.password),
+          const SizedBox(height: Spacing.md),
+
+          // Confirm-password field
+          FluxTextField(
+            hint: ' Confirm password',
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            enabled: !state.isSubmitting,
+            errorText: state.confirmTouched ? state.confirmError : null,
+            onChanged: notifier.onConfirmChanged,
           ),
           const SizedBox(height: Spacing.md),
 

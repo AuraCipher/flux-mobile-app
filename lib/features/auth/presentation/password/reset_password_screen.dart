@@ -6,6 +6,7 @@ import '../../../../app/spacing.dart';
 import '../../providers/password_reset_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import '../../../../shared/widgets/flux_text_field.dart';
+import '../../../../shared/widgets/flux_password_requirements.dart';
 import '../widgets/flux_button.dart';
 
 class ResetPasswordScreen extends ConsumerWidget {
@@ -54,7 +55,9 @@ class ResetPasswordScreen extends ConsumerWidget {
             errorText: state.passwordTouched ? state.passwordError : null,
             onChanged: notifier.onPasswordChanged,
           ),
-          const SizedBox(height: Spacing.lg),
+          const SizedBox(height: Spacing.sm),
+          FluxPasswordRequirements(password: state.password),
+          const SizedBox(height: Spacing.md),
 
           FluxTextField(
             hint: ' Confirm password',

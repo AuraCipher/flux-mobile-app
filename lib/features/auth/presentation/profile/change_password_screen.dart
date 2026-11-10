@@ -6,6 +6,7 @@ import '../../../../app/spacing.dart';
 import '../../providers/profile_provider.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/flux_button.dart';
+import '../../../../shared/widgets/flux_password_requirements.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -95,6 +96,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     if (!newPassword.contains(RegExp(r'[A-Z]'))) return 'Must contain uppercase';
     if (!newPassword.contains(RegExp(r'[a-z]'))) return 'Must contain lowercase';
     if (!newPassword.contains(RegExp(r'[0-9]'))) return 'Must contain digit';
+    if (!newPassword.contains(RegExp(r'[^a-zA-Z0-9]'))) {
+      return 'Must contain a special character';
+    }
     return null;
   }
 
@@ -145,7 +149,13 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             textInputAction: TextInputAction.next,
             onChanged: (_) => _onFieldChanged(),
           ),
-          const SizedBox(height: Spacing.lg),
+          const SizedBox(height: Spacing.sm),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _newCtrl,
+            builder: (context, value, _) =>
+                FluxPasswordRequirements(password: value.text),
+          ),
+          const SizedBox(height: Spacing.md),
           TextField(
             controller: _confirmCtrl,
             obscureText: true,
