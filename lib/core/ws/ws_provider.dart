@@ -52,10 +52,20 @@ class WsNotifier extends Notifier<WsState> {
   final _eventController = StreamController<WsEvent>.broadcast();
   Stream<WsEvent> get events => _eventController.stream;
 
-  static const _wsUrl = String.fromEnvironment(
-    'WS_URL',
-    defaultValue: 'ws://192.168.0.107:3000',
-  );
+  /// WebSocket endpoint. The backend serves HTTP and WebSocket on the SAME
+  /// port (index.ts mounts the WS server on the shared http server), so the
+  /// URL derives from API_BASE_URL by default — one --dart-define drives
+  /// both: http://…:5000 → ws://…:5000, https://… → wss://….
+  /// WS_URL overrides for non-standard deployments.
+  static String get _wsUrl {
+    const explicit = String.fromEnvironment('WS_URL');
+    if (explicit.isNotEmpty) return explicit;
+    const api = String.fromEnvironment(
+      'API_BASE_URL',
+      defaultValue: 'http://192.168.0.107:5000',
+    );
+    return api.replaceFirst(RegExp('^http'), 'ws');
+  }
 
   @override
   WsState build() {
