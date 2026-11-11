@@ -54,12 +54,8 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
       final result = await repository.refresh();
 
-      // Update tokens in storage
-      await storage.saveTokens(
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-      );
-
+      // Tokens are persisted by the repository itself (single rotation
+      // point shared with the HTTP interceptor and WS re-auth).
       final user = await storage.userData;
 
       // Update state with fresh tokens

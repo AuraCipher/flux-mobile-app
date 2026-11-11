@@ -243,12 +243,9 @@ class WsNotifier extends Notifier<WsState> {
     try {
       debugPrint('[WS] Refreshing token for re-auth...');
       final repo = ref.read(authRepositoryProvider);
-      final storage = ref.read(authStorageProvider);
+      // Single-flight shared refresh — rotated tokens are persisted by the
+      // repository, once, even if the HTTP interceptor refreshes in parallel.
       final result = await repo.refresh();
-      await storage.saveTokens(
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-      );
       debugPrint('[WS] Token refreshed successfully');
       return result.accessToken;
     } catch (e) {

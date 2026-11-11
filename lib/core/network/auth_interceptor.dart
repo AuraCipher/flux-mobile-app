@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import '../storage/auth_storage.dart';
-import 'refresh_lock.dart';
+import 'refresh_coordinator.dart';
 
 /// Public endpoints that don't need authentication.
 const _publicEndpoints = [
@@ -16,8 +16,14 @@ const _publicEndpoints = [
 class AuthInterceptor extends InterceptorsWrapper {
   final AuthStorage _storage;
   final Dio _dio;
-  final RefreshLock _lock = RefreshLock();
   final void Function() _onRefreshFailed;
+
+  /// Shared single-flight refresh runner — THE SAME [RefreshCoordinator]
+  /// instance AuthRepository uses, so the interceptor's 401 recovery and
+  /// the WS/background refresh paths share ONE POST /auth/refresh. (The
+  /// backend revokes ALL sessions when it sees the same refresh token
+  /// used twice.)
+  final RefreshCoordinator _refreshCoordinator;
 
   /// Marks a request that already went through one refresh-and-retry cycle.
   /// A second 401 passes through untouched instead of refreshing again,
@@ -27,9 +33,11 @@ class AuthInterceptor extends InterceptorsWrapper {
   AuthInterceptor({
     required AuthStorage storage,
     required Dio dio,
+    required RefreshCoordinator refreshCoordinator,
     required void Function() onRefreshFailed,
   })  : _storage = storage,
         _dio = dio,
+        _refreshCoordinator = refreshCoordinator,
         _onRefreshFailed = onRefreshFailed;
 
   @override
@@ -81,7 +89,8 @@ class AuthInterceptor extends InterceptorsWrapper {
   }
 
   /// Runs one 401 recovery cycle: reuse a fresher token when another request
-  /// already refreshed, otherwise refresh once and retry the original request.
+  /// already refreshed, otherwise run the shared single-flight refresh and
+  /// retry the original request.
   /// Returns the retry [Response], or null when the original response/error
   /// must pass through unchanged.
   ///
@@ -89,23 +98,22 @@ class AuthInterceptor extends InterceptorsWrapper {
   /// invalidating auth; only definitive failures invoke [_onRefreshFailed].
   Future<Response?> _attemptRecovery(RequestOptions options) async {
     try {
-      return await _lock.synchronized<Response?>(() async {
-        // Check if token was already refreshed by another request
-        final currentToken = await _storage.accessToken;
-        final requestToken = _extractBearerToken(options);
+      // Check if token was already refreshed by another request
+      final currentToken = await _storage.accessToken;
+      final requestToken = _extractBearerToken(options);
 
-        if (currentToken != null && currentToken != requestToken) {
-          // Token has been refreshed — retry with new token
-          options.headers['Authorization'] = 'Bearer $currentToken';
-          options.extra[_retriedExtraKey] = true;
-          return await _dio.fetch(options);
-        }
+      if (currentToken != null && currentToken != requestToken) {
+        // Token has been refreshed — retry with new token
+        return await _retry(options, currentToken);
+      }
 
-        // Need to actually refresh
+      // Single-flight refresh: concurrent callers across ALL paths (this
+      // interceptor, WS re-auth, background silent refresh) share one
+      // POST /auth/refresh. This path's task persists the rotated pair.
+      final result = await _refreshCoordinator.run(() async {
         final refreshToken = await _storage.refreshToken;
         if (refreshToken == null || refreshToken.isEmpty) {
-          _onRefreshFailed();
-          return null;
+          throw StateError('No refresh token available');
         }
 
         final refreshResponse = await _dio.post(
@@ -118,22 +126,32 @@ class AuthInterceptor extends InterceptorsWrapper {
               refreshResponse.data['data'] as Map<String, dynamic>;
           final newAccessToken = data['accessToken'] as String;
           final newRefreshToken =
-              _extractRefreshTokenFromResponse(refreshResponse);
+              _extractRefreshTokenFromResponse(refreshResponse) ??
+                  refreshToken;
 
           await _storage.saveTokens(
             accessToken: newAccessToken,
-            refreshToken: newRefreshToken ?? refreshToken,
+            refreshToken: newRefreshToken,
           );
 
-          // Retry original request with new token
-          options.headers['Authorization'] = 'Bearer $newAccessToken';
-          options.extra[_retriedExtraKey] = true;
-          return await _dio.fetch(options);
-        } else {
-          _onRefreshFailed();
-          return null;
+          return AuthRefreshResult(
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken,
+          );
         }
+
+        if (refreshResponse.statusCode == 401) {
+          // Definitive rejection (invalid/revoked refresh token) — the
+          // stored pair is worthless; wipe it like the repository does.
+          await _storage.clear();
+        }
+
+        // Any non-200 is a definitive failure for this recovery.
+        throw StateError(
+            'Refresh rejected with status ${refreshResponse.statusCode}');
       });
+
+      return await _retry(options, result.accessToken);
     } catch (e) {
       // Network errors (connection lost, timeout) — don't invalidate auth.
       // The user stays in cached state with an offline banner.
@@ -148,10 +166,19 @@ class AuthInterceptor extends InterceptorsWrapper {
             break;
         }
       }
-      // All other errors — definitive auth failure
+      // All other errors — definitive auth failure (no refresh token,
+      // rejected/revoked refresh token, unexpected failure).
       _onRefreshFailed();
       return null;
     }
+  }
+
+  /// Retries [options] once with the refreshed token, marking it with the
+  /// retry-once guard so a second 401 passes through (no refresh loops).
+  Future<Response> _retry(RequestOptions options, String accessToken) async {
+    options.headers['Authorization'] = 'Bearer $accessToken';
+    options.extra[_retriedExtraKey] = true;
+    return _dio.fetch(options);
   }
 
   bool _isPublic(String path) {

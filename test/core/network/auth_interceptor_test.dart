@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:flux/core/network/auth_interceptor.dart';
 import 'package:flux/core/network/error_interceptor.dart';
+import 'package:flux/core/network/refresh_coordinator.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
+import 'package:flux/features/auth/providers/auth_repository.dart';
 
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
@@ -72,20 +74,26 @@ const _newAccess = 'new-access-token';
 const _newRefresh = 'new-refresh-token';
 
 /// Builds the production-shaped client: same validateStatus contract,
-/// same interceptor order (Error, Auth), silent log output.
-({Dio dio, ScriptedAdapter adapter, Map<String, String?> backing, int Function() refreshCalls, bool Function() refreshFailed})
+/// same interceptor order (Error, Auth), and the production wiring — the
+/// interceptor's onRefresh delegates to an AuthRepository that shares THE
+/// SAME dio + storage (exactly what api_client.dart wires), so the
+/// single-flight refresh is exercised for real. Silent log output.
+({Dio dio, ScriptedAdapter adapter, Map<String, String?> backing, int Function() refreshCalls, bool Function() refreshFailed, AuthRepository repo, int Function(String key) writes})
     buildClient({
   required Future<ResponseBody> Function(RequestOptions options) script,
   Map<String, String?> seed = const {},
 }) {
   final backing = Map<String, String?>.from(seed);
+  final writeCounts = <String, int>{};
   final storage = MockFlutterSecureStorage();
   when(() => storage.read(key: any(named: 'key')))
       .thenAnswer((i) async => backing[i.namedArguments[#key] as String]);
   when(() => storage.write(key: any(named: 'key'), value: any(named: 'value')))
       .thenAnswer((i) async {
     final args = i.namedArguments;
-    backing[args[#key] as String] = args[#value] as String;
+    final key = args[#key] as String;
+    writeCounts[key] = (writeCounts[key] ?? 0) + 1;
+    backing[key] = args[#value] as String;
   });
   when(() => storage.delete(key: any(named: 'key')))
       .thenAnswer((i) async {
@@ -103,9 +111,17 @@ const _newRefresh = 'new-refresh-token';
   adapter = ScriptedAdapter(script);
   dio.httpClientAdapter = adapter;
   dio.interceptors.add(ErrorInterceptor());
+
+  // Production shape: one RefreshCoordinator shared by the AuthRepository
+  // and the interceptor (exactly what the providers wire), plus one
+  // AuthRepository instance over the same dio + storage.
+  final authStorage = AuthStorage(SecureStorage(storage));
+  final coordinator = RefreshCoordinator();
+  final repo = AuthRepository(dio, authStorage, coordinator);
   dio.interceptors.add(AuthInterceptor(
-    storage: AuthStorage(SecureStorage(storage)),
+    storage: authStorage,
     dio: dio,
+    refreshCoordinator: coordinator,
     onRefreshFailed: () => failed = true,
   ));
   return (
@@ -114,6 +130,8 @@ const _newRefresh = 'new-refresh-token';
     backing: backing,
     refreshCalls: () => adapter.countWhere((c) => c.path == '/auth/refresh'),
     refreshFailed: () => failed,
+    repo: repo,
+    writes: (key) => writeCounts[key] ?? 0,
   );
 }
 
@@ -212,6 +230,10 @@ void main() {
       expect(env.refreshCalls(), 1);
       expect(env.refreshFailed(), isTrue,
           reason: 'definitive rejection must invalidate the session');
+      // The repository wipes the revoked session locally too.
+      expect(env.backing['auth_access_token'], isNull,
+          reason: 'definitive refresh rejection must clear stored tokens');
+      expect(env.backing['auth_refresh_token'], isNull);
     });
 
     test('TEST E1: refresh endpoint 500 — no loop, session invalidated',
@@ -356,6 +378,9 @@ void main() {
       expect(env.refreshCalls(), 1,
           reason: 'concurrent 401s must share a single refresh');
       expect(env.refreshFailed(), isFalse);
+      // Rotation persisted exactly once for both requests.
+      expect(env.writes('auth_refresh_token'), 1);
+      expect(env.writes('auth_access_token'), 1);
       // Both retries carry the refreshed token.
       final retries = env.adapter.calls
           .where((c) => c.path.startsWith('/protected/'))
@@ -476,6 +501,219 @@ void main() {
       expect(response.statusCode, 401);
       expect(env.refreshCalls(), 0);
       expect(env.refreshFailed(), isTrue);
+    });
+  });
+
+  group('AuthRepository single-flight refresh (multi-path)', () {
+    // THE INCIDENT: a protected request 401s and the interceptor refreshes,
+    // while the WS re-auth calls the repository with the same stored
+    // refresh token. Two POSTs with the same token => the backend reads
+    // token reuse and revokes ALL sessions (forced logout).
+    test('TEST K: interceptor recovery + concurrent repo.refresh share ONE '
+        'refresh POST', () async {
+      final refreshStarted = Completer<void>();
+      final releaseRefresh = Completer<void>();
+      var protectedCalls = 0;
+      final env = buildClient(
+        seed: seededTokens(),
+        script: (options) async {
+          if (options.path == '/auth/refresh') {
+            refreshStarted.complete();
+            await releaseRefresh.future;
+            return jsonResponse({
+              'data': {
+                'accessToken': _newAccess,
+                'refreshToken': _newRefresh,
+              }
+            }, 200);
+          }
+          // /protected: 401 on the first call, 200 on the retry — the
+          // retry is guarded and must not loop.
+          protectedCalls++;
+          if (protectedCalls == 1) {
+            return jsonResponse({'error': 'Unauthorized'}, 401);
+          }
+          return jsonResponse({
+            'data': {'ok': true}
+          }, 200);
+        },
+      );
+
+      // Path 1 — HTTP request 401s, interceptor recovery starts a refresh.
+      final httpFuture = env.dio.get('/protected');
+      await refreshStarted.future; // refresh POST is in flight
+
+      // Path 2 — WS re-auth path: direct repository refresh, same instant.
+      final wsFuture = env.repo.refresh();
+
+      releaseRefresh.complete();
+      final httpRes = await httpFuture;
+      final wsResult = await wsFuture;
+
+      expect(env.refreshCalls(), 1,
+          reason: 'the two paths must share the in-flight refresh — '
+              'a second POST with the same token revokes all sessions');
+      expect(httpRes.statusCode, 200,
+          reason: 'interceptor retry succeeds with the refreshed token');
+      expect(wsResult.accessToken, _newAccess);
+      expect(wsResult.refreshToken, _newRefresh);
+      expect(env.backing['auth_access_token'], _newAccess);
+      expect(env.backing['auth_refresh_token'], _newRefresh);
+      // Rotation persisted exactly once, by the repository.
+      expect(env.writes('auth_refresh_token'), 1);
+      expect(env.writes('auth_access_token'), 1);
+      expect(env.refreshFailed(), isFalse);
+    });
+
+    test('TEST L: two concurrent repo.refresh() calls share one POST and '
+        'one result', () async {
+      final refreshStarted = Completer<void>();
+      final releaseRefresh = Completer<void>();
+      final env = buildClient(
+        seed: seededTokens(),
+        script: (options) async {
+          if (options.path == '/auth/refresh') {
+            refreshStarted.complete();
+            await releaseRefresh.future;
+            return jsonResponse({
+              'data': {
+                'accessToken': _newAccess,
+                'refreshToken': _newRefresh,
+              }
+            }, 200);
+          }
+          return jsonResponse({'error': 'Unauthorized'}, 401);
+        },
+      );
+
+      final first = env.repo.refresh();
+      await refreshStarted.future; // first refresh POST in flight
+      final second = env.repo.refresh();
+
+      releaseRefresh.complete();
+      final r1 = await first;
+      final r2 = await second;
+
+      expect(env.refreshCalls(), 1);
+      expect(r1.accessToken, _newAccess);
+      expect(r2.accessToken, _newAccess,
+          reason: 'concurrent callers share the same refreshed tokens');
+      expect(r2.refreshToken, _newRefresh);
+      expect(env.writes('auth_refresh_token'), 1,
+          reason: 'rotation must be persisted once, not per caller');
+      expect(env.backing['auth_refresh_token'], _newRefresh);
+    });
+
+    test('TEST M: sequential repo.refresh() calls refresh again — no stale '
+        'in-flight reuse, rotated token presented', () async {
+      var refreshCount = 0;
+      final env = buildClient(
+        seed: seededTokens(),
+        script: (options) async {
+          if (options.path == '/auth/refresh') {
+            refreshCount++;
+            if (refreshCount == 1) {
+              return jsonResponse({
+                'data': {
+                  'accessToken': _newAccess,
+                  'refreshToken': _newRefresh,
+                }
+              }, 200);
+            }
+            // Second refresh must present the ROTATED token, not the
+            // original one.
+            final body = options.data as Map<String, dynamic>;
+            expect(body['refreshToken'], _newRefresh);
+            return jsonResponse({
+              'data': {
+                'accessToken': '$_newAccess-2',
+                'refreshToken': '$_newRefresh-2',
+              }
+            }, 200);
+          }
+          return jsonResponse({'error': 'Unauthorized'}, 401);
+        },
+      );
+
+      final r1 = await env.repo.refresh();
+      final r2 = await env.repo.refresh();
+
+      expect(env.refreshCalls(), 2,
+          reason: 'the in-flight future must clear once a refresh settles');
+      expect(r1.accessToken, _newAccess);
+      expect(r2.accessToken, '$_newAccess-2');
+      expect(env.backing['auth_access_token'], '$_newAccess-2');
+      expect(env.backing['auth_refresh_token'], '$_newRefresh-2');
+    });
+
+    test('TEST N: concurrent refreshers all fail together on a definitive '
+        '401 — session cleared, single-flight not stuck', () async {
+      final refreshStarted = Completer<void>();
+      final releaseRefresh = Completer<void>();
+      var refreshCount = 0;
+      final env = buildClient(
+        seed: seededTokens(),
+        script: (options) async {
+          if (options.path == '/auth/refresh') {
+            refreshCount++;
+            if (refreshCount == 1) {
+              if (!refreshStarted.isCompleted) refreshStarted.complete();
+              await releaseRefresh.future;
+              return jsonResponse(
+                  {'error': 'Refresh token reuse detected'}, 401);
+            }
+            // The user signing in again later issues a fresh valid pair.
+            return jsonResponse({
+              'data': {
+                'accessToken': _newAccess,
+                'refreshToken': _newRefresh,
+              }
+            }, 200);
+          }
+          return jsonResponse({'error': 'Unauthorized'}, 401);
+        },
+      );
+
+      final first = env.repo.refresh();
+      final second = env.repo.refresh();
+      await refreshStarted.future;
+      releaseRefresh.complete();
+
+      // first/second share the same underlying future — each caller
+      // observes the same failure through its own await.
+      Object? firstError;
+      Object? secondError;
+      try {
+        await first;
+      } catch (e) {
+        firstError = e;
+      }
+      try {
+        await second;
+      } catch (e) {
+        secondError = e;
+      }
+
+      expect(firstError, isA<AuthException>());
+      expect(secondError, isA<AuthException>());
+      expect(env.refreshCalls(), 1);
+      expect(env.backing['auth_access_token'], isNull,
+          reason: 'revoked refresh token must clear the session');
+      expect(env.backing['auth_refresh_token'], isNull);
+
+      // The single-flight slot is free again. The first failure cleared
+      // storage (revoked token), so simulate a later sign-in providing a
+      // fresh refresh token — the next refresh must issue a NEW POST
+      // (not replay the failed shared future) and succeed with it.
+      env.backing['auth_refresh_token'] = _oldRefresh;
+      final retried = await env.repo.refresh();
+      expect(env.refreshCalls(), 2,
+          reason: 'after a failed refresh the next call must issue a '
+              'fresh POST, not replay the failed future');
+      expect(retried.accessToken, _newAccess);
+      expect(retried.refreshToken, _newRefresh);
+      expect(env.backing['auth_access_token'], _newAccess);
+      expect(env.backing['auth_refresh_token'], _newRefresh);
     });
   });
 }

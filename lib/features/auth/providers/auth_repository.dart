@@ -2,13 +2,25 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/refresh_coordinator.dart'
+    show AuthRefreshResult, RefreshCoordinator, refreshCoordinatorProvider;
 import '../../../core/storage/auth_storage.dart';
+
+// Backward-compatible re-export: AuthRefreshResult moved to core (shared
+// refresh contract used by the interceptor and the coordinator too).
+export '../../../core/network/refresh_coordinator.dart' show AuthRefreshResult;
 
 class AuthRepository {
   final Dio _dio;
   final AuthStorage _storage;
 
-  AuthRepository(this._dio, this._storage);
+  /// Shared single-flight runner — THE SAME instance the HTTP 401
+  /// interceptor uses, so a WS/background refresh never POSTs in parallel
+  /// with an interceptor recovery (the backend reads a second POST with
+  /// the same refresh token as token reuse and revokes ALL sessions).
+  final RefreshCoordinator _refreshCoordinator;
+
+  AuthRepository(this._dio, this._storage, this._refreshCoordinator);
 
   /// Login with email/username and password.
   Future<AuthLoginResult> login(String login, String password) async {
@@ -74,7 +86,17 @@ class AuthRepository {
   }
 
   /// Refresh access token using stored refresh token.
-  Future<AuthRefreshResult> refresh() async {
+  ///
+  /// Single-flight via the shared [RefreshCoordinator]: concurrent callers
+  /// (HTTP 401 recovery, WS re-auth, this background refresh) share ONE
+  /// POST /auth/refresh. The rotated pair is persisted here, once, before
+  /// the result reaches any caller.
+  Future<AuthRefreshResult> refresh() =>
+      _refreshCoordinator.run(_runRefresh);
+
+  Future<AuthRefreshResult> _runRefresh() async {
+    // Read at POST time: another path may have rotated the token just
+    // before this refresh started — never reuse a captured stale token.
     final refreshToken = await _storage.refreshToken;
     if (refreshToken == null) {
       throw AuthException('No refresh token available', 'NO_REFRESH_TOKEN');
@@ -86,13 +108,21 @@ class AuthRepository {
 
     if (response.statusCode == 200) {
       final data = response.data['data'] as Map<String, dynamic>;
-      return AuthRefreshResult(
+      final result = AuthRefreshResult(
         accessToken: data['accessToken'] as String,
-        refreshToken: data['refreshToken'] as String? ?? _extractRefreshToken(response) ?? refreshToken,
+        refreshToken: data['refreshToken'] as String? ??
+            _extractRefreshToken(response) ??
+            refreshToken,
       );
+      await _storage.saveTokens(
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      );
+      return result;
     }
 
     if (response.statusCode == 401) {
+      // Definitive rejection (revoked/reused token) — wipe the session.
       await _storage.clear();
     }
 
@@ -149,11 +179,8 @@ class AuthLoginResult {
   });
 }
 
-class AuthRefreshResult {
-  final String accessToken;
-  final String refreshToken;
-  AuthRefreshResult({required this.accessToken, required this.refreshToken});
-}
+// AuthRefreshResult moved to core/network/refresh_coordinator.dart (shared
+// by the interceptor too) and is re-exported above for compatibility.
 
 class AuthException implements Exception {
   final String message;
@@ -174,5 +201,6 @@ class AuthException implements Exception {
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final dio = ref.watch(dioProvider);
   final storage = ref.watch(authStorageProvider);
-  return AuthRepository(dio, storage);
+  final refreshCoordinator = ref.watch(refreshCoordinatorProvider);
+  return AuthRepository(dio, storage, refreshCoordinator);
 });
