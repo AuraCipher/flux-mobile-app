@@ -27,6 +27,14 @@ void main() async {
     ),
   );
 
+  // Hide the status bar (clock/battery/signal line) app-wide; the system
+  // navigation bar stays. Layout adapts automatically: SafeArea top padding
+  // becomes 0, so the floating top bar simply rises to the top edge.
+  await SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.manual,
+    overlays: [SystemUiOverlay.bottom],
+  );
+
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
