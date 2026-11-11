@@ -38,10 +38,10 @@ class FluxTopBar extends StatelessWidget {
               child: const Text(
                 'flux',
                 style: TextStyle(
-                  fontSize: 26,
+                  fontSize: 34,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
-                  letterSpacing: -1,
+                  letterSpacing: -1.5,
                 ),
               ),
             ),

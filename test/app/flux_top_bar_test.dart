@@ -42,6 +42,8 @@ void main() {
     // Default test surface is 800 wide: wordmark anchored to the left
     // padding, action anchored to the right edge.
     expect(tester.getTopLeft(find.text('flux')).dx, closeTo(16, 4));
+    // Logo-scale wordmark — clearly a brand mark, not a small label.
+    expect(tester.getSize(find.text('flux')).height, greaterThan(36));
     expect(
       tester.getTopRight(find.byIcon(Icons.favorite_border)).dx,
       greaterThan(700),
