@@ -191,37 +191,23 @@ void main() {
     expect(find.text('@tester'), findsOneWidget); // fake authenticated user
   });
 
-  testWidgets('floating top bar and bottom dock wrap with safe areas and margins',
+  testWidgets('flat Instagram-style header and floating dock wrap correctly',
       (tester) async {
     await _pumpShell(tester);
 
-    // Top bar present with wordmark and heart action, wordmark centred.
+    // Top bar present with wordmark and heart action, Instagram-flat layout
+    // (wordmark left, action right).
     expect(find.byType(FluxTopBar), findsOneWidget);
     expect(find.text('flux'), findsOneWidget);
     expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-    expect(tester.getCenter(find.text('flux')).dx, closeTo(400, 1));
+    expect(tester.getTopLeft(find.text('flux')).dx, closeTo(16, 4));
 
-    // Top bar sits below a top-only safe area, with screen margins.
-    // (SafeArea also inserts its own internal Padding, so assert that the
-    // expected margin padding exists among the ancestors.)
+    // Header sits below a top-only safe area.
     final topSafe = tester.widget<SafeArea>(
       find.ancestor(of: find.byType(FluxTopBar), matching: find.byType(SafeArea)),
     );
     expect(topSafe.top, isTrue);
     expect(topSafe.bottom, isFalse);
-    expect(
-      tester
-          .widgetList<Padding>(
-            find.ancestor(of: find.byType(FluxTopBar), matching: find.byType(Padding)),
-          )
-          .map((p) => p.padding),
-      contains(const EdgeInsets.fromLTRB(
-        FluxNavStyle.barMargin,
-        FluxNavStyle.topBarTopMargin,
-        FluxNavStyle.barMargin,
-        0,
-      )),
-    );
 
     // Dock floats inside a bottom-only safe area, with screen margins.
     final dockSafe = tester.widget<SafeArea>(
@@ -260,7 +246,7 @@ void main() {
     expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
     expect(find.byIcon(Icons.search), findsOneWidget);
     expect(find.byIcon(Icons.person_outline), findsOneWidget);
-    expect(tester.getCenter(find.text('flux')).dx, closeTo(180, 1));
+    expect(tester.getTopLeft(find.text('flux')).dx, closeTo(16, 4)); // left wordmark
     expect(tester.getBottomRight(find.byType(FluxBottomNavBar)).dx, lessThanOrEqualTo(360));
   });
 }

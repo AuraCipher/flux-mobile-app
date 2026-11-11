@@ -43,30 +43,22 @@ class _MainShellState extends ConsumerState<MainShell> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
-      // V2 floating navigation: the top bar is a floating surface inside the
-      // body flow (content starts below it, so it can never cover scrollable
-      // content), and the dock floats inside the Scaffold's bottom slot
-      // (content always ends above it). Both bars share FluxNavStyle tokens.
+      // V2 navigation: Instagram-style flat top header inside the body flow
+      // (content starts below it — it can never cover scrollable content),
+      // and the bottom dock floats inside the Scaffold's bottom slot
+      // (content always ends above it). The dock keeps the FluxNavStyle
+      // floating treatment.
       body: InAppBannerOverlay(
         child: Column(
           children: [
             SafeArea(
               top: true,
               bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  FluxNavStyle.barMargin,
-                  FluxNavStyle.topBarTopMargin,
-                  FluxNavStyle.barMargin,
-                  0,
-                ),
-                child: FluxTopBar(
-                  unreadCount: unreadCount,
-                  onNotificationsTap: () => context.pushNamed('notifications'),
-                ),
+              child: FluxTopBar(
+                unreadCount: unreadCount,
+                onNotificationsTap: () => context.pushNamed('notifications'),
               ),
             ),
-            const SizedBox(height: FluxNavStyle.topContentGap),
             const OfflineBanner(),
             Expanded(
               child: IndexedStack(

@@ -12,6 +12,7 @@ Future<void> _pumpTopBar(
   return tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
+        backgroundColor: Colors.black,
         body: FluxTopBar(
           unreadCount: unreadCount,
           onNotificationsTap: onNotificationsTap ?? () {},
@@ -22,33 +23,30 @@ Future<void> _pumpTopBar(
 }
 
 void main() {
-  testWidgets('top bar is a rounded floating surface with border and quiet glow',
-      (tester) async {
+  testWidgets('header is flat: no surface container, border or glow', (tester) async {
     await _pumpTopBar(tester);
 
-    final bar = tester.widget<Container>(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration! as BoxDecoration).borderRadius != null,
-      ),
+    // Instagram-like: seamless with the black page — the badge container is
+    // the only decorated widget and it is absent at zero unread.
+    expect(
+      find.byWidgetPredicate((w) => w is Container && w.decoration != null),
+      findsNothing,
     );
-    final deco = bar.decoration! as BoxDecoration;
-    expect(deco.borderRadius, BorderRadius.circular(FluxNavStyle.barRadius));
-    expect(deco.color, FluxNavStyle.surface);
-    expect(deco.border!.top.color, FluxColors.borderDark);
-    expect(deco.boxShadow, FluxNavStyle.topBarGlow); // quieter than the dock's
-    expect(tester.getSize(find.byWidget(bar)).height, FluxNavStyle.topBarHeight);
+    expect(tester.getSize(find.byType(FluxTopBar)).height, FluxNavStyle.topBarHeight);
   });
 
-  testWidgets('wordmark stays visually centred regardless of the notification action',
+  testWidgets('wordmark sits left, notification action right (Instagram layout)',
       (tester) async {
-    await _pumpTopBar(tester, unreadCount: 0);
-    expect(tester.getCenter(find.text('flux')).dx, closeTo(400, 1));
+    await _pumpTopBar(tester, unreadCount: 3);
 
-    await _pumpTopBar(tester, unreadCount: 3); // badge widens the action side
-    expect(tester.getCenter(find.text('flux')).dx, closeTo(400, 1));
+    // Default test surface is 800 wide: wordmark anchored to the left
+    // padding, action anchored to the right edge.
+    expect(tester.getTopLeft(find.text('flux')).dx, closeTo(16, 4));
+    expect(
+      tester.getTopRight(find.byIcon(Icons.favorite_border)).dx,
+      greaterThan(700),
+    );
+    expect(find.text('3'), findsOneWidget); // badge alongside the action
   });
 
   testWidgets('notification action preserved and tappable', (tester) async {
