@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'colors.dart';
-import 'spacing.dart';
+import 'flux_nav_style.dart';
 
-/// One destination in the Flux bottom bar.
+/// One destination in the Flux bottom dock.
 ///
-/// [emphasized] marks the centre Message item: rendered as a raised,
+/// [emphasized] marks the centre Messages item: rendered as a raised,
 /// accent-glowing circular button instead of a plain icon. Everything else
 /// stays a restrained icon-only slot.
 class FluxNavDestination {
@@ -21,16 +21,18 @@ class FluxNavDestination {
   });
 }
 
-/// Flux bottom navigation bar.
+/// Floating bottom navigation dock (V2).
 ///
-/// Icon-only (per the existing nav style), five slots, with the centre slot
-/// visually elevated: slightly larger than the other icons, sitting in a
-/// raised circular container with a subtle Flux accent-blue glow. The glow
-/// stays restrained — a single soft tinted shadow, not a neon ring.
+/// A detached, rounded surface — not a full-width edge-attached bar. Five
+/// evenly spaced icon-only slots, with the centre slot elevated: a 54px
+/// circle that rises slightly above the dock's edge for a layered floating
+/// look, carrying a restrained accent glow. Surface, radius, border and glow
+/// come from [FluxNavStyle] so the dock and the floating top bar read as one
+/// design system.
 ///
-/// The centre circle is nudged upward by only a few px, which keeps it inside
-/// the bar's own bounds: every part of it remains tappable and it never
-/// overlaps screen content or the system navigation area.
+/// Hit-testing: each cell is a ≥44px touch target spanning the dock height;
+/// only the circle's crown (a few px above the dock edge) is non-interactive,
+/// which is imperceptible in use.
 class FluxBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -43,46 +45,40 @@ class FluxBottomNavBar extends StatelessWidget {
     required this.destinations,
   });
 
-  // Bar geometry — layout metrics local to this bar (not theme tokens).
+  // Icon metrics — the dock's own geometry lives in FluxNavStyle.
   // Colours always come from FluxColors.
-  static const double _barHeight = 68;
   static const double _iconSize = 24;
   static const double _centerIconSize = 28;
   static const double _centerSize = 54;
-  static const double _centerRaise = 4;
+  static const double _centerRaise = 8;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: FluxColors.background,
-        border: Border(
-          top: BorderSide(color: FluxColors.borderDark, width: Spacing.hairline),
-        ),
+      height: FluxNavStyle.dockHeight,
+      decoration: BoxDecoration(
+        color: FluxNavStyle.surface,
+        borderRadius: BorderRadius.circular(FluxNavStyle.barRadius),
+        border: Border.all(color: FluxColors.borderDark, width: FluxNavStyle.hairline),
+        boxShadow: FluxNavStyle.dockGlow,
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _barHeight,
-          child: Row(
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: destinations[i].emphasized
-                      ? _EmphasizedItem(
-                          destination: destinations[i],
-                          selected: i == currentIndex,
-                          onTap: () => onTap(i),
-                        )
-                      : _StandardItem(
-                          destination: destinations[i],
-                          selected: i == currentIndex,
-                          onTap: () => onTap(i),
-                        ),
-                ),
-            ],
-          ),
-        ),
+      child: Row(
+        children: [
+          for (var i = 0; i < destinations.length; i++)
+            Expanded(
+              child: destinations[i].emphasized
+                  ? _EmphasizedItem(
+                      destination: destinations[i],
+                      selected: i == currentIndex,
+                      onTap: () => onTap(i),
+                    )
+                  : _StandardItem(
+                      destination: destinations[i],
+                      selected: i == currentIndex,
+                      onTap: () => onTap(i),
+                    ),
+            ),
+        ],
       ),
     );
   }
@@ -112,6 +108,7 @@ class _StandardItem extends StatelessWidget {
       label: destination.label,
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(FluxNavStyle.barRadius),
         child: Center(
           child: Icon(
             icon,
@@ -148,6 +145,7 @@ class _EmphasizedItem extends StatelessWidget {
       label: destination.label,
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(FluxNavStyle.barRadius),
         child: Center(
           child: Transform.translate(
             offset: const Offset(0, -FluxBottomNavBar._centerRaise),

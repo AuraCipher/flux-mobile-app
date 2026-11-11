@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flux/app/colors.dart';
 import 'package:flux/app/flux_bottom_nav_bar.dart';
+import 'package:flux/app/flux_nav_style.dart';
+import 'package:flux/app/flux_top_bar.dart';
 import 'package:flux/app/main_shell.dart';
 import 'package:flux/core/network/api_client.dart';
 import 'package:flux/core/network/connectivity_provider.dart';
@@ -187,5 +189,78 @@ void main() {
     expect(stack.index, 4);
     expect(stack.children[4], isA<ProfileTab>());
     expect(find.text('@tester'), findsOneWidget); // fake authenticated user
+  });
+
+  testWidgets('floating top bar and bottom dock wrap with safe areas and margins',
+      (tester) async {
+    await _pumpShell(tester);
+
+    // Top bar present with wordmark and heart action, wordmark centred.
+    expect(find.byType(FluxTopBar), findsOneWidget);
+    expect(find.text('flux'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    expect(tester.getCenter(find.text('flux')).dx, closeTo(400, 1));
+
+    // Top bar sits below a top-only safe area, with screen margins.
+    // (SafeArea also inserts its own internal Padding, so assert that the
+    // expected margin padding exists among the ancestors.)
+    final topSafe = tester.widget<SafeArea>(
+      find.ancestor(of: find.byType(FluxTopBar), matching: find.byType(SafeArea)),
+    );
+    expect(topSafe.top, isTrue);
+    expect(topSafe.bottom, isFalse);
+    expect(
+      tester
+          .widgetList<Padding>(
+            find.ancestor(of: find.byType(FluxTopBar), matching: find.byType(Padding)),
+          )
+          .map((p) => p.padding),
+      contains(const EdgeInsets.fromLTRB(
+        FluxNavStyle.barMargin,
+        FluxNavStyle.topBarTopMargin,
+        FluxNavStyle.barMargin,
+        0,
+      )),
+    );
+
+    // Dock floats inside a bottom-only safe area, with screen margins.
+    final dockSafe = tester.widget<SafeArea>(
+      find.ancestor(of: find.byType(FluxBottomNavBar), matching: find.byType(SafeArea)),
+    );
+    expect(dockSafe.top, isFalse);
+    expect(
+      tester
+          .widgetList<Padding>(
+            find.ancestor(of: find.byType(FluxBottomNavBar), matching: find.byType(Padding)),
+          )
+          .map((p) => p.padding),
+      contains(const EdgeInsets.fromLTRB(
+        FluxNavStyle.barMargin,
+        4,
+        FluxNavStyle.barMargin,
+        FluxNavStyle.dockBottomMargin,
+      )),
+    );
+  });
+
+  testWidgets('no overflow on a narrow screen; all five destinations visible',
+      (tester) async {
+    tester.view.physicalSize = const Size(720, 1480);
+    tester.view.devicePixelRatio = 2.0; // 360 x 740 logical
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pumpShell(tester);
+
+    // Five destinations render inside the 360-wide surface; widget tests fail
+    // automatically on layout overflow exceptions, so reaching here means the
+    // top bar, content tabs and dock all fit.
+    expect(find.byIcon(Icons.home), findsOneWidget);
+    expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
+    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(tester.getCenter(find.text('flux')).dx, closeTo(180, 1));
+    expect(tester.getBottomRight(find.byType(FluxBottomNavBar)).dx, lessThanOrEqualTo(360));
   });
 }

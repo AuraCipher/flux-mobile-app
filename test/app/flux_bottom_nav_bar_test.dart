@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flux/app/colors.dart';
 import 'package:flux/app/flux_bottom_nav_bar.dart';
+import 'package:flux/app/flux_nav_style.dart';
 
 /// The five V1 destinations exactly as MainShell passes them.
 const _destinations = [
@@ -175,12 +176,22 @@ void main() {
     expect(tapped, 4);
   });
 
-  testWidgets('bar defers to the system safe area at the bottom', (tester) async {
+  testWidgets('dock is a rounded floating surface with border and glow', (tester) async {
     await _pumpBar(tester, currentIndex: 0);
 
-    final safeArea = tester.widget<SafeArea>(
-      find.descendant(of: find.byType(FluxBottomNavBar), matching: find.byType(SafeArea)),
+    final dock = tester.widget<Container>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).borderRadius != null,
+      ),
     );
-    expect(safeArea.top, isFalse); // app bar handles the top; bar only pads the bottom
+    final deco = dock.decoration! as BoxDecoration;
+    expect(deco.borderRadius, BorderRadius.circular(FluxNavStyle.barRadius));
+    expect(deco.color, FluxNavStyle.surface);
+    expect(deco.border!.top.color, FluxColors.borderDark);
+    expect(deco.boxShadow, FluxNavStyle.dockGlow);
+    expect(tester.getSize(find.byWidget(dock)).height, FluxNavStyle.dockHeight);
   });
 }
