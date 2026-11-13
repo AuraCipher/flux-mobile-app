@@ -156,6 +156,54 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     await login(email, password, persist: persist);
   }
 
+  /// Merges edited profile fields into the cached session user data
+  /// (`auth_user_data`) and the current authenticated [AuthState].
+  ///
+  /// Called after a successful profile update so the Profile tab, the top
+  /// header and any AuthState readers reflect the edit immediately — and so
+  /// the next session restoration (offline startup reads this cache) shows
+  /// the updated values without a re-login.
+  ///
+  /// Contract:
+  /// - Only identity fields the UI edits (displayName, username, avatarUrl)
+  ///   change; every other field is untouched.
+  /// - Access/refresh tokens are never read or written here — token
+  ///   persistence stays with the login/refresh paths.
+  /// - No-op unless the current state is authenticated (no second auth
+  ///   system, no session lifecycle interference).
+  Future<void> updateCachedProfile({
+    String? displayName,
+    String? username,
+    String? avatarUrl,
+  }) async {
+    final current = state.value;
+    if (current is! AuthStateAuthenticated) return;
+
+    // 1. Persist the merge into the cached session user data.
+    final storage = ref.read(authStorageProvider);
+    final cached = await storage.userData ?? <String, dynamic>{};
+    final merged = <String, dynamic>{...cached};
+    if (displayName != null) merged['displayName'] = displayName;
+    if (username != null) merged['username'] = username;
+    if (avatarUrl != null) merged['avatarUrl'] = avatarUrl;
+    await storage.saveUserData(merged);
+
+    // 2. Update the live authenticated state by rebuilding it explicitly:
+    // the generated copyWith types non-nullable fields (username) as
+    // String, so it cannot express "leave unchanged". Carrying every field
+    // over from the current state preserves the tokens and everything not
+    // being edited (email, userId, isStale).
+    state = AsyncData(AuthState.authenticated(
+      accessToken: current.accessToken,
+      userId: current.userId,
+      email: current.email,
+      username: username ?? current.username,
+      displayName: displayName ?? current.displayName,
+      avatarUrl: avatarUrl ?? current.avatarUrl,
+      isStale: current.isStale,
+    ));
+  }
+
   Future<void> logout() async {
     state = const AsyncLoading();
     try {
