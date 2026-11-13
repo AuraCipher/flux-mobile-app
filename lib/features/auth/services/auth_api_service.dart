@@ -67,16 +67,26 @@ class AuthApiService {
   /// 400 body is not a success.
   void _ensureOk(Response response) {
     final status = response.statusCode ?? 0;
-    if (status >= 400) {
-      final data =
-          response.data is Map ? response.data as Map<String, dynamic> : null;
-      throw ApiException(
-        message: data?['error'] as String? ?? 'Request failed',
-        statusCode: status,
-        code: data?['code'] as String?,
-        field: data?['field'] as String?,
-      );
+    if (status < 400) return;
+    final data =
+        response.data is Map ? response.data as Map<String, dynamic> : null;
+    var message = data?['error'] as String? ?? 'Request failed';
+    // zod VALIDATION_ERROR bodies carry `details: [{path, message}]` —
+    // surfacing the first issue ("Username must be at least 3 characters")
+    // beats showing the bare "Validation error" label.
+    final details = data?['details'];
+    if (details is List && details.isNotEmpty) {
+      final first = details.first;
+      if (first is Map && first['message'] is String) {
+        message = first['message'] as String;
+      }
     }
+    throw ApiException(
+      message: message,
+      statusCode: status,
+      code: data?['code'] as String?,
+      field: data?['field'] as String?,
+    );
   }
 
   Future<LoginResponse> login(String login, String password) async {

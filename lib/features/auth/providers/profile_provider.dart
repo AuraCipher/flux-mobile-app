@@ -7,12 +7,21 @@ class ProfileState {
   final bool isLoading;
   final UserProfile? profile;
   final String? error;
+
+  /// Machine-readable code of the last server error (e.g. `USERNAME_TAKEN`,
+  /// `USERNAME_COOLDOWN`) — lets the UI place the error on the right field.
+  final String? errorCode;
+
+  /// Field discriminator when the server provides one.
+  final String? errorField;
   final bool isUpdating;
 
   const ProfileState({
     this.isLoading = true,
     this.profile,
     this.error,
+    this.errorCode,
+    this.errorField,
     this.isUpdating = false,
   });
 
@@ -20,12 +29,16 @@ class ProfileState {
     bool? isLoading,
     UserProfile? profile,
     String? error,
+    String? errorCode,
+    String? errorField,
     bool? isUpdating,
   }) {
     return ProfileState(
       isLoading: isLoading ?? this.isLoading,
       profile: profile ?? this.profile,
       error: error,
+      errorCode: errorCode,
+      errorField: errorField,
       isUpdating: isUpdating ?? this.isUpdating,
     );
   }
@@ -53,12 +66,22 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     }
   }
 
+  /// Sends the given profile changes to the backend. Only non-null fields
+  /// are sent (the screen passes null for untouched fields), the backend
+  /// treats undefined fields as "no change", and on success the edited
+  /// identity fields are propagated into the cached session + AuthState via
+  /// [AuthNotifier.updateCachedProfile] so the Profile tab and the top
+  /// header update without a re-login.
+  ///
+  /// Returns true when the update succeeded. Duplicate submissions are
+  /// ignored while one is in flight.
   Future<bool> updateProfile({
     String? displayName,
     String? username,
     String? avatarUrl,
     String? bio,
   }) async {
+    if (state.isUpdating) return false;
     state = state.copyWith(isUpdating: true, error: null);
     try {
       final updated = await _apiService.updateProfile(
@@ -68,9 +91,22 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
         bio: bio,
       );
       state = ProfileState(isLoading: false, profile: updated, isUpdating: false);
+
+      // Propagate the changed identity fields (null = unchanged — the
+      // merge inside updateCachedProfile keeps them intact).
+      await _authNotifier.updateCachedProfile(
+        displayName: displayName,
+        username: username,
+        avatarUrl: avatarUrl,
+      );
       return true;
     } on ApiException catch (e) {
-      state = state.copyWith(isUpdating: false, error: e.message);
+      state = state.copyWith(
+        isUpdating: false,
+        error: e.message,
+        errorCode: e.code,
+        errorField: e.field,
+      );
       return false;
     } catch (_) {
       state = state.copyWith(
