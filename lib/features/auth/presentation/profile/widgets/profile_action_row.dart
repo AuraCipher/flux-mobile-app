@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../../app/colors.dart';
 import '../../../../../app/spacing.dart';
 
-/// Primary action row (Task 03 §3E): Edit Profile — Share Profile —
-/// Discover. Edit Profile is the only live action in this task: it opens
-/// the existing Edit Profile screen in one direct step. Share and Discover
-/// are visual placeholders until their features ship.
+/// Primary action row (Task 03A §1): Edit Profile — Share Profile. Edit
+/// Profile is the only live action: it opens the existing Edit Profile
+/// screen in one direct step. Share Profile is a visual placeholder until
+/// its feature ships. (The Discover button was removed in Task 03A; the
+/// suggested-accounts section is untouched and still lives further down
+/// the profile page.)
 class ProfileActionRow extends StatelessWidget {
   final VoidCallback onEditProfile;
 
@@ -32,10 +34,6 @@ class ProfileActionRow extends StatelessWidget {
           const SizedBox(width: Spacing.sm),
           const Expanded(
             child: _ActionButton(label: 'Share Profile'),
-          ),
-          const SizedBox(width: Spacing.sm),
-          const Expanded(
-            child: _ActionButton(label: 'Discover'),
           ),
         ],
       ),

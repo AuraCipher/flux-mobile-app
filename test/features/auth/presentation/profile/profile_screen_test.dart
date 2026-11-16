@@ -4,11 +4,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:flux/app/spacing.dart';
 import 'package:flux/core/network/api_exception.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
 import 'package:flux/features/auth/presentation/profile/profile_placeholder_data.dart';
 import 'package:flux/features/auth/presentation/profile/profile_screen.dart';
+import 'package:flux/features/auth/presentation/profile/widgets/profile_suggested_section.dart';
 import 'package:flux/features/auth/providers/auth_provider.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/features/auth/providers/auth_state.dart';
@@ -173,10 +175,12 @@ void main() {
       expect(find.textContaining('Your highlights will appear here'),
           findsOneWidget);
 
-      // §3E action row.
+      // §3E action row (Task 03A): the Discover button was removed; the
+      // suggested-accounts section keeps its own 'Discover people' header
+      // further down the page.
       expect(find.text('Edit Profile'), findsOneWidget);
       expect(find.text('Share Profile'), findsOneWidget);
-      expect(find.text('Discover'), findsOneWidget);
+      expect(find.text('Discover'), findsNothing);
 
       // §3F suggestions (the horizontal rail builds lazily, so only the
       // visible cards are in the tree — the rail test below dismisses all
@@ -478,6 +482,54 @@ void main() {
 
       expect(find.text('Discover people'), findsNothing);
       expect(find.text('Follow'), findsNothing);
+    });
+  });
+
+  group('ProfileScreen — Task 03A refinements', () {
+    testWidgets(
+        'action row keeps only Edit Profile and Share Profile; the '
+        'suggested-accounts section remains', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // The two remaining actions.
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Share Profile'), findsOneWidget);
+
+      // The Discover action button is gone from the row (exact text — the
+      // suggested section's 'Discover people' header is separate).
+      expect(find.text('Discover'), findsNothing);
+
+      // The suggested-accounts section is untouched and still rendered.
+      expect(find.text('Discover people'), findsOneWidget);
+      expect(find.text('Maya Chen'), findsOneWidget);
+      expect(find.text('Follow'), findsWidgets);
+    });
+
+    testWidgets(
+        'content tabs sit below a clear gap after the suggested rail',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // The separation lives at the end of the suggested section, after
+      // the cards and before the pinned tabs sliver (Task 03A §1.2).
+      final gap = find.descendant(
+        of: find.byType(ProfileSuggestedSection),
+        matching: find.byWidgetPredicate(
+          (w) => w is SizedBox && w.height == Spacing.xl,
+        ),
+      );
+      expect(gap, findsOneWidget);
+
+      // The pinned tab header is unchanged (it only enters the finder
+      // window once the scroll position reaches it).
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      final header = tester.widget<SliverPersistentHeader>(
+        find.byType(SliverPersistentHeader),
+      );
+      expect(header.pinned, isTrue);
     });
   });
 

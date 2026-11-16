@@ -73,6 +73,12 @@ class _ProfileSuggestedSectionState extends State<ProfileSuggestedSection> {
               },
             ),
           ),
+          // Task 03A §1.2: a clear gap between the discovery rail and the
+          // pinned Posts/Videos/Tagged tabs, so account discovery and the
+          // profile content read as two distinct groups. Living inside the
+          // section keeps the separation tied to the visible cards — when
+          // the rail empties and hides, no stray space is left behind.
+          const SizedBox(height: Spacing.xl),
         ],
       ),
     );

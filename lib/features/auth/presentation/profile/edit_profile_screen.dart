@@ -6,9 +6,26 @@ import '../../../../app/spacing.dart';
 import '../../../../shared/profile_validation.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/auth_api_service.dart';
-import '../widgets/auth_scaffold.dart';
 import '../widgets/flux_button.dart';
+import 'widgets/edit_profile_avatar_section.dart';
+import 'widgets/edit_profile_field_frame.dart';
+import 'widgets/edit_profile_header.dart';
+import 'widgets/edit_profile_static_sections.dart';
 
+/// The Edit Profile screen (Task 03A restructure).
+///
+/// Functionality is unchanged from Task 02: controllers and lifecycle,
+/// initial-value seeding, baseline comparison, changed-fields-only
+/// submission, empty-bio clearing, username validation, server-side error
+/// placement, duplicate-submit protection and cached-profile propagation.
+///
+/// The presentation now follows the reference structure: a back-arrow
+/// header, the identity-editing section, rounded outlined field containers
+/// (Name, Username, Pronouns*, Bio, Avatar URL) and the visual-only extras
+/// (Links, Banners, Gender*, Reorder grid, AI-generated profile*).
+///
+/// * Pronouns, Gender and the AI label are presentational placeholders —
+/// they never enter validation, the update payload or the profile model.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -148,37 +165,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (ok && mounted) context.pop();
   }
 
+  /// Borderless input style — the rounded outline comes from the shared
+  /// [EditProfileFieldFrame], so every field family renders identically.
+  InputDecoration _inputDecoration({
+    String? hint,
+    String? error,
+  }) {
+    return InputDecoration(
+      border: InputBorder.none,
+      isDense: true,
+      contentPadding: EdgeInsets.zero,
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: FluxColors.textSecondary,
+        fontSize: 15,
+      ),
+      errorText: error,
+      errorStyle: const TextStyle(color: FluxColors.error, fontSize: 12),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(profileProvider);
     final baseline = _baseline;
 
     if (baseline == null) {
-      return const AuthScaffold(
-        title: 'Edit Profile',
-        child: Center(child: Text('No profile data')),
-      );
-    }
-
-    final inputBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(6));
-
-    InputDecoration decoration(String hintText, String? error) {
-      return InputDecoration(
-        hintText: hintText,
-        filled: true,
-        fillColor: FluxColors.card,
-        border: inputBorder,
-        enabledBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: FluxColors.borderDark),
+      return Scaffold(
+        backgroundColor: FluxColors.background,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              EditProfileHeader(onBack: () => context.pop()),
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    'No profile data',
+                    style: TextStyle(color: FluxColors.textSecondary),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        errorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: FluxColors.error),
-        ),
-        focusedErrorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: FluxColors.error, width: 1.5),
-        ),
-        errorText: error,
-        errorStyle: const TextStyle(color: FluxColors.error, fontSize: 12),
       );
     }
 
@@ -194,63 +224,158 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ? state.error
             : null;
 
-    return AuthScaffold(
-      title: 'Edit Profile',
-      subtitle: 'Update your profile information',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _displayNameCtrl,
-            decoration: decoration(
-              ' Display name',
-              _fieldErrors['displayName'],
-            ),
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => _onChanged('displayName'),
-          ),
-          const SizedBox(height: Spacing.lg),
-          TextField(
-            controller: _usernameCtrl,
-            decoration: decoration(
-              ' Username',
-              _fieldErrors['username'] ?? serverUsernameError,
-            ),
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => _onChanged('username'),
-          ),
-          const SizedBox(height: Spacing.lg),
-          TextField(
-            controller: _bioCtrl,
-            decoration: decoration(' Bio', _fieldErrors['bio']),
-            textInputAction: TextInputAction.next,
-            maxLines: 3,
-            onChanged: (_) => _onChanged('bio'),
-          ),
-          const SizedBox(height: Spacing.lg),
-          TextField(
-            controller: _avatarCtrl,
-            decoration: decoration(' Avatar URL', _fieldErrors['avatarUrl']),
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => _onChanged('avatarUrl'),
-          ),
-          const SizedBox(height: Spacing.xl),
+    return Scaffold(
+      backgroundColor: FluxColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            EditProfileHeader(onBack: () => context.pop()),
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  Spacing.screenPadding,
+                  0,
+                  Spacing.screenPadding,
+                  Spacing.huge,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    EditProfileAvatarSection(
+                      avatarUrl: baseline.avatarUrl,
+                      username: baseline.username,
+                    ),
+                    const SizedBox(height: Spacing.xl),
 
-          if (generalError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(generalError,
-                  style: const TextStyle(color: FluxColors.error, fontSize: 13),
-                  textAlign: TextAlign.center),
-            ),
+                    // §5 main fields — Task-02 functional order preserved
+                    // for the editable inputs (displayName, username, bio,
+                    // avatarUrl); Pronouns is a static row in the reference
+                    // order between Username and Bio.
+                    EditProfileFieldFrame(
+                      label: 'Name',
+                      child: TextField(
+                        controller: _displayNameCtrl,
+                        style: const TextStyle(
+                          color: FluxColors.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _inputDecoration(
+                          hint: 'Your name',
+                          error: _fieldErrors['displayName'],
+                        ),
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => _onChanged('displayName'),
+                      ),
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    EditProfileFieldFrame(
+                      label: 'Username',
+                      child: TextField(
+                        controller: _usernameCtrl,
+                        style: const TextStyle(
+                          color: FluxColors.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _inputDecoration(
+                          hint: 'your_username',
+                          error: _fieldErrors['username'] ??
+                              serverUsernameError,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => _onChanged('username'),
+                      ),
+                    ),
+                    const SizedBox(height: Spacing.lg),
 
-          FluxButton(
-            label: 'Save Changes',
-            isLoading: state.isUpdating,
-            onTap: _submit,
-          ),
-        ],
+                    // §5 visual-only field: shown in the form order but
+                    // never editable, validated, submitted or persisted.
+                    const EditProfileFieldFrame(
+                      label: 'Pronouns',
+                      child: Text(
+                        'Add your pronouns',
+                        style: TextStyle(
+                          color: FluxColors.textSecondary,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    EditProfileFieldFrame(
+                      label: 'Bio',
+                      child: TextField(
+                        controller: _bioCtrl,
+                        style: const TextStyle(
+                          color: FluxColors.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _inputDecoration(
+                          hint: 'Add a short bio',
+                          error: _fieldErrors['bio'],
+                        ),
+                        textInputAction: TextInputAction.next,
+                        maxLines: 3,
+                        onChanged: (_) => _onChanged('bio'),
+                      ),
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    EditProfileFieldFrame(
+                      label: 'Avatar URL',
+                      child: TextField(
+                        controller: _avatarCtrl,
+                        style: const TextStyle(
+                          color: FluxColors.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _inputDecoration(
+                          hint: 'https://example.com/avatar.png',
+                          error: _fieldErrors['avatarUrl'],
+                        ),
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => _onChanged('avatarUrl'),
+                      ),
+                    ),
+                    const SizedBox(height: Spacing.xl),
+
+                    // §6–§10 visual-only sections.
+                    const EditProfileLinksRow(),
+                    const SizedBox(height: Spacing.xl),
+                    const EditProfileBannersSection(),
+                    const SizedBox(height: Spacing.xl),
+                    const EditProfileGenderField(),
+                    const SizedBox(height: Spacing.xl),
+                    const EditProfileReorderGridRow(),
+                    const SizedBox(height: Spacing.xl),
+                    const EditProfileAiSection(),
+                    const SizedBox(height: Spacing.xl),
+
+                    if (generalError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Spacing.md),
+                        child: Text(
+                          generalError,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: FluxColors.error,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+
+                    FluxButton(
+                      label: 'Save Changes',
+                      isLoading: state.isUpdating,
+                      onTap: _submit,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

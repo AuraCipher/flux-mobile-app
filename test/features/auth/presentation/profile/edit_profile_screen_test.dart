@@ -14,6 +14,7 @@ import 'package:flux/features/auth/presentation/widgets/flux_button.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/features/auth/providers/profile_provider.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
+import 'package:flux/shared/widgets/flux_avatar.dart';
 
 class MockAuthApiService extends Mock implements AuthApiService {}
 
@@ -99,8 +100,12 @@ Widget _app(ProviderContainer container) {
 }
 
 /// Pumps the app, loads the profile through the (mocked) API, then opens
-/// the edit screen — the normal push-from-ProfileScreen path.
-Future<void> _openScreen(WidgetTester tester) async {
+/// the edit screen — the normal push-from-ProfileScreen path. [profile]
+/// replaces the default baseline for layout-focused tests.
+Future<void> _openScreen(
+  WidgetTester tester, {
+  UserProfile? profile,
+}) async {
   final container = ProviderContainer(
     overrides: [
       authApiServiceProvider.overrideWithValue(mockApiService),
@@ -112,7 +117,7 @@ Future<void> _openScreen(WidgetTester tester) async {
   await tester.pumpWidget(_app(container));
 
   when(() => mockApiService.getProfile())
-      .thenAnswer((_) async => _baselineProfile());
+      .thenAnswer((_) async => profile ?? _baselineProfile());
   await container.read(profileProvider.notifier).loadProfile();
 
   await tester.tap(find.text('Open Edit'));
@@ -518,6 +523,153 @@ void main() {
       gate.complete(_baselineProfile());
       await tester.pumpAndSettle();
       expect(find.text('Open Edit'), findsOneWidget);
+    });
+  });
+
+  group('EditProfileScreen — Task 03A structure', () {
+    testWidgets('renders every requested section of the reference layout',
+        (tester) async {
+      await _openScreen(tester);
+
+      // §3 header: back arrow on the left with the screen title.
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.text('Edit profile'), findsOneWidget);
+
+      // §4 identity-editing section: picture and avatar illustration side
+      // by side with the accent action underneath.
+      expect(find.byType(FluxAvatar), findsNWidgets(2));
+      expect(find.text('Edit picture or avatar'), findsOneWidget);
+
+      // §5 main fields in the reference order — Pronouns sits between
+      // Username and Bio; Avatar URL stays below Bio (existing
+      // functionality the task preserves).
+      double topOf(String label) => tester.getTopLeft(find.text(label)).dy;
+      final name = topOf('Name');
+      final username = topOf('Username');
+      final pronouns = topOf('Pronouns');
+      final bio = topOf('Bio');
+      final avatarUrl = topOf('Avatar URL');
+      expect(name, lessThan(username));
+      expect(username, lessThan(pronouns));
+      expect(pronouns, lessThan(bio));
+      expect(bio, lessThan(avatarUrl));
+
+      // §6 links row.
+      expect(find.text('Links'), findsOneWidget);
+      expect(find.text('Add link'), findsOneWidget);
+
+      // §7 banners section with its two-level hierarchy.
+      expect(find.text('Banners'), findsOneWidget);
+      expect(find.text('Add music, profiles and more.'), findsOneWidget);
+      expect(find.text('Add banners'), findsOneWidget);
+
+      // §8 gender selector container with its dropdown indicator.
+      expect(find.text('Gender'), findsOneWidget);
+      expect(find.text('Prefer not to say'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+
+      // §9 reorder grid row with its subtle affordance.
+      expect(find.text('Reorder grid'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+
+      // §10 AI-generated profile section with its presentational switch.
+      expect(find.text('AI-generated profile'), findsOneWidget);
+      expect(find.textContaining('AI-generated person'), findsOneWidget);
+      expect(find.text('Learn more'), findsOneWidget);
+      expect(find.byType(Switch), findsOneWidget);
+
+      // The existing save action remains the final control.
+      expect(find.text('Save Changes'), findsOneWidget);
+    });
+
+    testWidgets('back arrow returns to the previous screen', (tester) async {
+      await _openScreen(tester);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Edit'), findsOneWidget);
+      expect(find.text('Edit profile'), findsNothing);
+    });
+
+    testWidgets('visual-only sections never reach the API', (tester) async {
+      _stubUpdateProfileSuccess();
+      await _openScreen(tester);
+
+      // Poke every visual placeholder: toggle the switch and tap the
+      // accent links and static rows.
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      for (final target in [
+        'Edit picture or avatar',
+        'Add link',
+        'Add banners',
+        'Learn more',
+        'Reorder grid',
+      ]) {
+        await tester.ensureVisible(find.text(target));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(target));
+        await tester.pumpAndSettle();
+      }
+
+      // None of pronouns/gender/links/banners/AI exists in the update
+      // contract, so nothing may have been sent.
+      _verifyNeverUpdateProfile();
+      expect(find.text('Save Changes'), findsOneWidget);
+
+      // A save with nothing changed still short-circuits: pops back
+      // without a request.
+      await _save(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Open Edit'), findsOneWidget);
+    });
+
+    testWidgets('no overflow on a 320dp screen with long values',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 1280);
+      tester.view.devicePixelRatio = 2.0; // 320 x 640 logical
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _openScreen(
+        tester,
+        profile: UserProfile(
+          id: 'user-1',
+          email: 'test@flux.test',
+          username: 'averyveryverylongusername',
+          displayName: 'A Very Long Display Name That Keeps Going On',
+          avatarUrl: 'https://example.com/a-very-long-avatar-file-name.png',
+          bio: 'A deliberately long biography that wraps across several '
+              'lines so the narrowest supported layout has to handle it '
+              'gracefully without ever overflowing.',
+          isVerified: true,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+
+      // Widget tests fail automatically on layout overflow exceptions.
+      expect(tester.takeException(), isNull);
+
+      // Drag through the entire page so every section is laid out.
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -2400),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Save Changes'), findsOneWidget);
+
+      // And back to the top for the header.
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, 2400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Edit profile'), findsOneWidget);
     });
   });
 }
