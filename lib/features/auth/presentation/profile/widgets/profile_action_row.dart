@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import '../../../../../app/colors.dart';
+import '../../../../../app/spacing.dart';
+
+/// Primary action row (Task 03 §3E): Edit Profile — Share Profile —
+/// Discover. Edit Profile is the only live action in this task: it opens
+/// the existing Edit Profile screen in one direct step. Share and Discover
+/// are visual placeholders until their features ship.
+class ProfileActionRow extends StatelessWidget {
+  final VoidCallback onEditProfile;
+
+  const ProfileActionRow({super.key, required this.onEditProfile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.screenPadding,
+        Spacing.lg,
+        Spacing.screenPadding,
+        0,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ActionButton(
+              label: 'Edit Profile',
+              onTap: onEditProfile,
+              highlighted: true,
+            ),
+          ),
+          const SizedBox(width: Spacing.sm),
+          const Expanded(
+            child: _ActionButton(label: 'Share Profile'),
+          ),
+          const SizedBox(width: Spacing.sm),
+          const Expanded(
+            child: _ActionButton(label: 'Discover'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool highlighted;
+
+  const _ActionButton({
+    required this.label,
+    this.onTap,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: Spacing.touchTarget - 4,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radius.button),
+          ),
+          backgroundColor: FluxColors.card,
+          side: BorderSide(
+            color: highlighted ? FluxColors.accent : FluxColors.borderDark,
+            width: highlighted ? 1.2 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: highlighted ? FluxColors.accent : FluxColors.textPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}

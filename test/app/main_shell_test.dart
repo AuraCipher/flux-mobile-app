@@ -92,6 +92,14 @@ Future<void> _pumpShell(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  // Drain dio's timer-dispatched request pipeline: every request stage
+  // (and any provider rebuild riverpod schedules between frames) runs on a
+  // zero-duration timer, and pumpAndSettle only pumps while a frame is
+  // pending — a settle pass alone can leave the last request's dispatch
+  // timer unfired in the fake async zone. Elapsing real time once fires
+  // every due timer, then settle the resulting frames.
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
 }
 
 IndexedStack _shellStack(WidgetTester tester) =>
@@ -188,7 +196,12 @@ void main() {
     stack = _shellStack(tester);
     expect(stack.index, 4);
     expect(stack.children[4], isA<ProfileTab>());
-    expect(find.text('@tester'), findsOneWidget); // fake authenticated user
+    // The complete profile page renders directly (no intermediate
+    // options screen): its own header shows the username, the global
+    // wordmark bar is replaced, and the Edit Profile action is present.
+    expect(find.text('tester'), findsOneWidget); // cached authenticated user
+    expect(find.byType(FluxTopBar), findsNothing);
+    expect(find.text('Edit Profile'), findsOneWidget);
   });
 
   testWidgets('flat Instagram-style header and floating dock wrap correctly',

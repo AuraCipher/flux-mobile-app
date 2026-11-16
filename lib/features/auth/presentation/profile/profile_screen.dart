@@ -3,11 +3,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/colors.dart';
 import '../../../../app/spacing.dart';
+import '../widgets/flux_button.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/auth_state.dart';
 import '../../providers/profile_provider.dart';
 import '../widgets/auth_scaffold.dart';
-import '../widgets/flux_button.dart';
-import '../../../../shared/widgets/flux_avatar.dart';
+import 'profile_placeholder_data.dart';
+import 'widgets/profile_action_row.dart';
+import 'widgets/profile_bio_section.dart';
+import 'widgets/profile_content_slivers.dart';
+import 'widgets/profile_content_tabs.dart';
+import 'widgets/profile_header_bar.dart';
+import 'widgets/profile_highlights_section.dart';
+import 'widgets/profile_identity_section.dart';
+import 'widgets/profile_menu_sheet.dart';
+import 'widgets/profile_suggested_section.dart';
 
+/// The complete profile landing page (Task 03).
+///
+/// This screen replaced the two-step intermediate experience (dock tab →
+/// options screen → second intermediate page): selecting Profile in the
+/// bottom dock now shows the entire profile interface immediately, with
+/// its own header (§3A) while the approved dock stays in place.
+///
+/// Data strategy (offline-first):
+///  1. `profileProvider` — authoritative, refreshed on mount (same call the
+///     previous screen made, so Edit Profile still receives a loaded
+///     profile).
+///  2. `AuthState` fallback — the cached identity fields render instantly,
+///     including offline, before/without the API response.
+///  3. If neither has anything, a fallback state with Retry preserves the
+///     old error/retry behaviour.
+///
+/// Everything below the identity data is Task-03 UI foundation: placeholder
+/// stats/posts/suggestions from [ProfilePlaceholderData], visual-only
+/// actions, and no new backend behaviour.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -16,213 +46,177 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  int _tabIndex = 0;
+
   @override
   void initState() {
     super.initState();
-    // Load profile on mount
+    // Refresh the profile on mount — same mount-time load the previous
+    // profile screens performed, kept so Edit Profile's baseline and the
+    // bio here stay current. Failure is non-blocking: the cached identity
+    // still renders (offline-first), with a small inline retry.
     Future.microtask(() => ref.read(profileProvider.notifier).loadProfile());
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(profileProvider);
-    final notifier = ref.read(profileProvider.notifier);
+    final profileState = ref.watch(profileProvider);
+    final auth = ref.watch(authStateProvider).valueOrNull;
 
-    if (state.isLoading) {
-      return const AuthScaffold(
-        title: 'Profile',
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
+    final profile = profileState.profile;
+    final authenticated = auth is AuthStateAuthenticated ? auth : null;
 
-    if (state.error != null && state.profile == null) {
+    // Resolve identity: fresh profile first, cached auth state second.
+    final username = profile?.username ?? authenticated?.username ?? '';
+    final displayName =
+        profile?.displayName ?? authenticated?.displayName ?? username;
+    final avatarUrl = profile?.avatarUrl ?? authenticated?.avatarUrl;
+    final bio = profile?.bio;
+
+    if (username.isEmpty) {
+      // Nothing cached and nothing loaded (e.g. standalone deep link while
+      // unauthenticated) — keep the old error/retry behaviour available.
       return AuthScaffold(
         title: 'Profile',
-        child: Column(
-          children: [
-            Text(state.error!, textAlign: TextAlign.center,
-                style: const TextStyle(color: FluxColors.error)),
-            const SizedBox(height: Spacing.md),
-            FluxButton(
-              label: 'Retry',
-              onTap: () => notifier.loadProfile(),
-            ),
-          ],
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.account_circle_outlined,
+                size: 64,
+                color: FluxColors.textSecondary,
+              ),
+              const SizedBox(height: Spacing.md),
+              Text(
+                profileState.error ?? 'Profile unavailable',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: FluxColors.textSecondary),
+              ),
+              const SizedBox(height: Spacing.lg),
+              FluxButton(
+                label: 'Retry',
+                onTap: () =>
+                    ref.read(profileProvider.notifier).loadProfile(),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    final profile = state.profile!;
-
-    return AuthScaffold(
-      title: 'Profile',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          FluxAvatar(
-            imageUrl: profile.avatarUrl,
-            fallbackLetter: profile.username,
-            size: 88,
-            isGradient: false,
-            showRing: false,
-            fallbackColor: FluxColors.accent,
-            fallbackTextColor: FluxColors.white,
-          ),
-          const SizedBox(height: Spacing.md),
-          Text(
-            profile.displayName ?? profile.username,
-            style: const TextStyle(
-              color: FluxColors.textPrimary,
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '@${profile.username}',
-            style: const TextStyle(
-              color: FluxColors.textSecondary,
-              fontSize: 14,
-            ),
-          ),
-          if (profile.bio != null && profile.bio!.isNotEmpty) ...[
-            const SizedBox(height: Spacing.sm),
-            Text(
-              profile.bio!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: FluxColors.textSecondary,
-                fontSize: 14,
+    return Scaffold(
+      backgroundColor: FluxColors.background,
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: ProfileHeaderBar(
+                username: username,
+                onMenuTap: () => showProfileMenuSheet(context),
+                onConnectionsTap: () => context.pushNamed('friends'),
               ),
             ),
-          ],
-          const SizedBox(height: 4),
-          Text(
-            profile.email,
-            style: const TextStyle(
-              color: FluxColors.textSecondary,
-              fontSize: 13,
+            SliverToBoxAdapter(
+              child: ProfileIdentitySection(
+                displayName: displayName,
+                username: username,
+                avatarUrl: avatarUrl,
+                postsCount: ProfilePlaceholderData.placeholderPostCount,
+                followersCount: ProfilePlaceholderData.followersCount,
+                followingCount: ProfilePlaceholderData.followingCount,
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-          const Divider(thickness: 0.5, color: FluxColors.borderDark),
-
-          // Actions
-          _ActionRow(
-            icon: Icons.edit_outlined,
-            label: 'Edit Profile',
-            onTap: () => context.pushNamed('editProfile'),
-          ),
-          _ActionRow(
-            icon: Icons.lock_outline,
-            label: 'Change Password',
-            onTap: () => context.pushNamed('changePassword'),
-          ),
-          _ActionRow(
-            icon: Icons.people_outline,
-            label: 'Friends',
-            onTap: () => context.pushNamed('friends'),
-          ),
-          _ActionRow(
-            icon: Icons.delete_outline,
-            label: 'Delete Account',
-            isDestructive: true,
-            onTap: () => _showDeleteDialog(context, ref),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDeleteDialog(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (ctx) => const ProviderScope(
-        overrides: [],
-        child: _DeleteAccountDialog(),
+            SliverToBoxAdapter(
+              child: ProfileBioSection(bio: bio),
+            ),
+            // Non-blocking load failure with cached identity still showing.
+            if (profileState.error != null && profile == null)
+              SliverToBoxAdapter(
+                child: _LoadErrorRow(
+                  error: profileState.error!,
+                  onRetry: () =>
+                      ref.read(profileProvider.notifier).loadProfile(),
+                ),
+              ),
+            const SliverToBoxAdapter(child: ProfileHighlightsSection()),
+            SliverToBoxAdapter(
+              child: ProfileActionRow(
+                onEditProfile: () => context.pushNamed('editProfile'),
+              ),
+            ),
+            const SliverToBoxAdapter(child: ProfileSuggestedSection()),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: ProfileContentTabsSliver(
+                currentIndex: _tabIndex,
+                onChanged: (index) => setState(() => _tabIndex = index),
+              ),
+            ),
+            ...buildProfileContentSlivers(tabIndex: _tabIndex),
+            // Breathing room so content never hides behind the dock area.
+            const SliverToBoxAdapter(
+              child: SizedBox(height: Spacing.huge),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isDestructive;
+class _LoadErrorRow extends StatelessWidget {
+  final String error;
+  final VoidCallback onRetry;
 
-  const _ActionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isDestructive = false,
-  });
+  const _LoadErrorRow({required this.error, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? FluxColors.error : FluxColors.textPrimary;
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(label, style: TextStyle(color: color)),
-      trailing: const Icon(Icons.chevron_right, color: FluxColors.textSecondary),
-      onTap: onTap,
-    );
-  }
-}
-
-class _DeleteAccountDialog extends ConsumerWidget {
-  const _DeleteAccountDialog();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController();
-    final state = ref.watch(profileProvider);
-    final notifier = ref.read(profileProvider.notifier);
-
-    return AlertDialog(
-      title: const Text('Delete Account'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.screenPadding,
+        Spacing.md,
+        Spacing.screenPadding,
+        0,
+      ),
+      child: Row(
         children: [
-          const Text(
-            'This will deactivate your account. You have 7 days to recover it.\n\nEnter your password to confirm:',
-            style: TextStyle(fontSize: 14),
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 16,
+            color: FluxColors.textSecondary,
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: controller,
-            obscureText: true,
-            decoration: InputDecoration(
-              hintText: 'Password',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          const SizedBox(width: Spacing.sm),
+          const Expanded(
+            child: Text(
+              "Couldn't load profile details.",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: FluxColors.textSecondary,
+                fontSize: 13,
+              ),
             ),
           ),
-          if (state.error != null) ...[
-            const SizedBox(height: 8),
-            Text(state.error!, style: const TextStyle(color: FluxColors.error, fontSize: 13)),
-          ],
+          GestureDetector(
+            onTap: onRetry,
+            child: const Padding(
+              padding: EdgeInsets.all(Spacing.sm),
+              child: Text(
+                'Retry',
+                style: TextStyle(
+                  color: FluxColors.accent,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: state.isUpdating
-              ? null
-              : () async {
-                  final error = await notifier.deleteAccount(controller.text);
-                  if (error == null && context.mounted) {
-                    Navigator.of(context).pop();
-                  }
-                },
-          style: FilledButton.styleFrom(backgroundColor: FluxColors.error),
-          child: state.isUpdating
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Delete'),
-        ),
-      ],
     );
   }
 }

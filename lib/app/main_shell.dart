@@ -51,15 +51,24 @@ class _MainShellState extends ConsumerState<MainShell> {
       body: InAppBannerOverlay(
         child: Column(
           children: [
-            SafeArea(
-              top: true,
-              bottom: false,
-              child: FluxTopBar(
-                unreadCount: unreadCount,
-                onNotificationsTap: () => context.pushNamed('notifications'),
+            // The profile destination renders its own full-bleed header
+            // (create / username / connections / menu) — the global
+            // wordmark header stays on the other four tabs only. Nav order
+            // and the dock are unchanged.
+            if (_currentIndex != 4)
+              SafeArea(
+                top: true,
+                bottom: false,
+                child: FluxTopBar(
+                  unreadCount: unreadCount,
+                  onNotificationsTap: () => context.pushNamed('notifications'),
+                ),
               ),
+            SafeArea(
+              top: _currentIndex == 4,
+              bottom: false,
+              child: const OfflineBanner(),
             ),
-            const OfflineBanner(),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,

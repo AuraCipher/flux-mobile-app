@@ -1,29 +1,138 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flux/features/auth/presentation/profile/profile_screen.dart';
-import 'package:flux/features/auth/services/auth_api_service.dart';
-import 'package:flux/features/auth/providers/auth_repository.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:flux/core/network/api_exception.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
-import 'package:flux/core/network/api_exception.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flux/features/auth/presentation/profile/profile_placeholder_data.dart';
+import 'package:flux/features/auth/presentation/profile/profile_screen.dart';
+import 'package:flux/features/auth/providers/auth_provider.dart';
+import 'package:flux/features/auth/providers/auth_repository.dart';
+import 'package:flux/features/auth/providers/auth_state.dart';
+import 'package:flux/features/auth/services/auth_api_service.dart';
 
 class MockAuthApiService extends Mock implements AuthApiService {}
+
 class MockAuthRepository extends Mock implements AuthRepository {}
+
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
-void main() {
-  late MockAuthApiService mockApiService;
-  late MockAuthRepository mockRepository;
+late MockAuthApiService mockApiService;
+late MockAuthRepository mockRepository;
 
+/// Authenticated session replacement — used for the cached-identity
+/// fallback test (same wholesale replacement as the shell tests).
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  Future<AuthState> build() async {
+    return const AuthState.authenticated(
+      accessToken: 'test-token',
+      userId: 'u1',
+      email: 't@x.dev',
+      username: 'tester',
+      displayName: 'Tester',
+    );
+  }
+}
+
+/// Stand-in for the screens the profile screen links to (edit, change
+/// password, friends): renders its label plus an explicit back action so
+/// the return-to-profile leg is deterministic.
+class _MarkerScreen extends StatelessWidget {
+  final String label;
+
+  const _MarkerScreen(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(label)),
+      body: Center(
+        child: TextButton(
+          onPressed: () => context.pop(),
+          child: const Text('Go back'),
+        ),
+      ),
+    );
+  }
+}
+
+UserProfile _baselineProfile() => UserProfile(
+      id: 'user-1',
+      email: 'test@flux.test',
+      username: 'testuser',
+      displayName: 'Test User',
+      avatarUrl: null,
+      bio: 'Hello Flux',
+      isVerified: true,
+      createdAt: DateTime(2026, 1, 1),
+    );
+
+AuthStorage _authStorage() {
+  final mock = MockFlutterSecureStorage();
+  when(() => mock.read(key: any(named: 'key'))).thenAnswer((_) async => null);
+  when(() => mock.write(key: any(named: 'key'), value: any(named: 'value')))
+      .thenAnswer((_) async {});
+  when(() => mock.delete(key: any(named: 'key'))).thenAnswer((_) async {});
+  when(() => mock.deleteAll()).thenAnswer((_) async {});
+  return AuthStorage(SecureStorage(mock));
+}
+
+Widget _app({bool authenticatedAuthState = false}) {
+  final overrides = <Override>[
+    authApiServiceProvider.overrideWithValue(mockApiService),
+    authRepositoryProvider.overrideWithValue(mockRepository),
+    authStorageProvider.overrideWithValue(_authStorage()),
+  ];
+  if (authenticatedAuthState) {
+    overrides.add(authStateProvider.overrideWith(_FakeAuthNotifier.new));
+  }
+
+  return ProviderScope(
+    overrides: overrides,
+    child: MaterialApp.router(
+      routerConfig: GoRouter(
+        initialLocation: '/profile',
+        routes: [
+          GoRoute(
+            path: '/profile',
+            name: 'profile',
+            builder: (_, __) => const ProfileScreen(),
+          ),
+          GoRoute(
+            path: '/profile/edit',
+            name: 'editProfile',
+            builder: (_, __) => const _MarkerScreen('Edit Profile Screen'),
+          ),
+          GoRoute(
+            path: '/profile/change-password',
+            name: 'changePassword',
+            builder: (_, __) => const _MarkerScreen('Change Password Screen'),
+          ),
+          GoRoute(
+            path: '/friends',
+            name: 'friends',
+            builder: (_, __) => const _MarkerScreen('Friends Screen'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.menu));
+  await tester.pumpAndSettle();
+}
+
+void main() {
   setUp(() {
     mockApiService = MockAuthApiService();
     mockRepository = MockAuthRepository();
 
-    // Mock refresh to succeed (authenticated state)
     when(() => mockRepository.refresh()).thenAnswer(
       (_) async => AuthRefreshResult(
         accessToken: 'test-at',
@@ -31,122 +140,244 @@ void main() {
       ),
     );
     when(() => mockRepository.logout()).thenAnswer((_) async => ());
-
-    when(() => mockApiService.getProfile()).thenAnswer(
-      (_) async => UserProfile(
-        id: 'user-1',
-        email: 'test@flux.test',
-        username: 'testuser',
-        displayName: 'Test User',
-        avatarUrl: null,
-        bio: 'Hello Flux',
-        isVerified: true,
-        createdAt: DateTime(2026, 1, 1),
-      ),
-    );
+    when(() => mockApiService.getProfile())
+        .thenAnswer((_) async => _baselineProfile());
   });
 
-  AuthStorage createAuthStorage() {
-    final mock = MockFlutterSecureStorage();
-    when(() => mock.read(key: any(named: 'key')))
-        .thenAnswer((_) async => null);
-    when(() => mock.write(
-          key: any(named: 'key'),
-          value: any(named: 'value'),
-        )).thenAnswer((_) async => ());
-    when(() => mock.delete(key: any(named: 'key')))
-        .thenAnswer((_) async => ());
-    when(() => mock.deleteAll()).thenAnswer((_) async => ());
-    return AuthStorage(SecureStorage(mock));
-  }
-
-  Widget createProfileApp() {
-    return ProviderScope(
-      overrides: [
-        authApiServiceProvider.overrideWithValue(mockApiService),
-        authRepositoryProvider.overrideWithValue(mockRepository),
-        authStorageProvider.overrideWithValue(createAuthStorage()),
-      ],
-      child: MaterialApp.router(
-        routerConfig: GoRouter(
-          initialLocation: '/profile',
-          routes: [
-            GoRoute(
-              path: '/profile',
-              name: 'profile',
-              builder: (_, __) => const ProfileScreen(),
-            ),
-            GoRoute(
-              path: '/auth/login',
-              name: 'login',
-              builder: (_, __) => const Scaffold(body: Text('Login Screen')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  group('ProfileScreen', () {
-    testWidgets('loads and displays user profile', (WidgetTester tester) async {
-      await tester.pumpWidget(createProfileApp());
+  group('ProfileScreen — structure', () {
+    testWidgets('renders the complete profile structure for the loaded user',
+        (tester) async {
+      await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
+      // §3A header: username centred, create / connections / menu actions.
+      expect(find.text('testuser'), findsOneWidget);
+      expect(find.byIcon(Icons.add_box_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.group_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.menu), findsOneWidget);
+
+      // §3B identity: display name + placeholder stats.
       expect(find.text('Test User'), findsOneWidget);
-      expect(find.text('@testuser'), findsOneWidget);
-      expect(find.text('test@flux.test'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('186'), findsOneWidget);
+      expect(find.text('204'), findsOneWidget);
+      expect(find.text('posts'), findsOneWidget);
+      expect(find.text('followers'), findsOneWidget);
+      expect(find.text('following'), findsOneWidget);
+
+      // §3C bio.
       expect(find.text('Hello Flux'), findsOneWidget);
+
+      // §3D highlights with Add + empty-state hint.
+      expect(find.text('Add'), findsOneWidget);
+      expect(find.textContaining('Your highlights will appear here'),
+          findsOneWidget);
+
+      // §3E action row.
       expect(find.text('Edit Profile'), findsOneWidget);
-      expect(find.text('Change Password'), findsOneWidget);
-      expect(find.text('Delete Account'), findsOneWidget);
+      expect(find.text('Share Profile'), findsOneWidget);
+      expect(find.text('Discover'), findsOneWidget);
+
+      // §3F suggestions (the horizontal rail builds lazily, so only the
+      // visible cards are in the tree — the rail test below dismisses all
+      // five).
+      expect(find.text('Discover people'), findsOneWidget);
+      expect(find.text('Maya Chen'), findsOneWidget);
+      expect(find.text('Follow'), findsWidgets);
+
+      // Account actions live behind the menu sheet, not on the screen.
+      expect(find.text('Change Password'), findsNothing);
+      expect(find.text('Delete Account'), findsNothing);
+      expect(find.text('Log out'), findsNothing);
+
+      // The removed intermediate options screen is gone.
+      expect(find.text('Profile Settings'), findsNothing);
+
+      // §3G/§3H live below the fold: scroll the content area into the
+      // finder window, then assert tabs and the placeholder grid. (Both
+      // build lazily at the initial scroll offset.)
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.grid_on), findsOneWidget);
+      expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.account_box), findsOneWidget);
+      final header = tester.widget<SliverPersistentHeader>(
+        find.byType(SliverPersistentHeader),
+      );
+      expect(header.pinned, isTrue);
+
+      // Grid spec: three columns, one placeholder tile per post — asserted
+      // on the sliver itself (lazy building keeps the painted count
+      // viewport-dependent).
+      final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+      expect(
+        (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+            .crossAxisCount,
+        3,
+      );
+      expect(
+        (grid.delegate as SliverChildBuilderDelegate).childCount,
+        ProfilePlaceholderData.placeholderPostCount,
+      );
+      expect(find.byIcon(Icons.image_outlined), findsWidgets);
     });
 
-    testWidgets('shows error state when API fails', (WidgetTester tester) async {
-      when(() => mockApiService.getProfile()).thenThrow(
-        const ApiException(message: 'Server error'),
-      );
+    testWidgets(
+        'shows the fallback state with retry when nothing is cached and the API fails',
+        (tester) async {
+      when(() => mockApiService.getProfile())
+          .thenThrow(const ApiException(message: 'Server error'));
 
-      await tester.pumpWidget(createProfileApp());
+      await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
       expect(find.text('Server error'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsNothing);
+
+      // Retry keeps trying the same load.
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server error'), findsOneWidget);
     });
 
-    testWidgets('delete account success closes dialog and logs out',
+    testWidgets(
+        'cached AuthState identity renders the full structure with an inline retry when the load fails',
+        (tester) async {
+      when(() => mockApiService.getProfile())
+          .thenThrow(const ApiException(message: 'Server error'));
+
+      await tester.pumpWidget(_app(authenticatedAuthState: true));
+      await tester.pumpAndSettle();
+
+      // Identity resolved from the cached session.
+      expect(find.text('tester'), findsOneWidget);
+      expect(find.text('Tester'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+
+      // Non-blocking failure surfaces as a small inline row.
+      expect(find.text("Couldn't load profile details."), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('ProfileScreen — navigation', () {
+    testWidgets(
+        'Edit Profile opens the edit screen in one direct step; back returns to profile',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Profile Screen'), findsOneWidget);
+
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+
+      // Returning from a pushed route may restore a mid-page scroll
+      // offset; bring the profile back to its top before asserting.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 1200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('testuser'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+    });
+
+    testWidgets('header menu opens the account sheet with the existing actions',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _openMenu(tester);
+
+      expect(find.text('test@flux.test'), findsOneWidget);
+      expect(find.text('Change Password'), findsOneWidget);
+      expect(find.text('Delete Account'), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Change Password opens from the menu sheet; back returns to profile',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _openMenu(tester);
+      await tester.tap(find.text('Change Password'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Password Screen'), findsOneWidget);
+      expect(find.text('Delete Account'), findsNothing); // sheet closed
+
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+
+      // Back at the top of the profile (see the note in the edit test).
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 1200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('testuser'), findsOneWidget);
+    });
+
+    testWidgets('connections action opens the friends screen', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.group_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Friends Screen'), findsOneWidget);
+    });
+  });
+
+  group('ProfileScreen — account actions', () {
+    testWidgets('delete account success closes the dialog and logs out',
         (tester) async {
       when(() => mockApiService.deleteAccount(any()))
           .thenAnswer((_) async {});
 
-      await tester.pumpWidget(createProfileApp());
+      await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Delete Account'));
-      await tester.pumpAndSettle();
+      await _openMenu(tester);
       await tester.tap(find.text('Delete Account'));
       await tester.pumpAndSettle();
-      // Dialog is open: dialog title + action row both match
-      expect(find.text('Delete Account'), findsNWidgets(2));
+
+      // Sheet closed, confirmation dialog open.
+      expect(find.text('Log out'), findsNothing);
+      expect(find.text('Delete Account'), findsOneWidget);
+      expect(find.textContaining('This will deactivate your account'),
+          findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'Password123');
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
-      // Dialog popped via the mounted guard; profile still shown
-      expect(find.textContaining('This will deactivate your account'), findsNothing);
-      expect(find.text('Delete Account'), findsOneWidget);
+      // Dialog closed by the success path; the existing logout ran.
+      expect(find.textContaining('This will deactivate your account'),
+          findsNothing);
+      verify(() => mockRepository.logout()).called(1);
     });
 
-    testWidgets('delete account failure keeps dialog open with error',
+    testWidgets('delete account failure keeps the dialog open with the error',
         (tester) async {
-      when(() => mockApiService.deleteAccount(any()))
-          .thenThrow(const ApiException(message: 'Server error'));
+      when(() => mockApiService.deleteAccount(any())).thenThrow(
+        const ApiException(
+          message: 'Wrong password',
+          statusCode: 400,
+          code: 'INVALID_PASSWORD',
+        ),
+      );
 
-      await tester.pumpWidget(createProfileApp());
+      await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Delete Account'));
-      await tester.pumpAndSettle();
+      await _openMenu(tester);
       await tester.tap(find.text('Delete Account'));
       await tester.pumpAndSettle();
 
@@ -154,9 +385,131 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
-      // Dialog stays open after a failed delete (error not surfaced by the UI)
-      expect(find.textContaining('This will deactivate your account'), findsOneWidget);
+      expect(find.text('Password is incorrect'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
+      verifyNever(() => mockRepository.logout());
+    });
+
+    testWidgets('Log out signs the user out and closes the sheet',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _openMenu(tester);
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Log out'), findsNothing);
+      verify(() => mockRepository.logout()).called(1);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProfileScreen)),
+      );
+      expect(
+        container.read(authStateProvider).value,
+        isA<AuthStateUnauthenticated>(),
+      );
+    });
+  });
+
+  group('ProfileScreen — content tabs and suggestions', () {
+    testWidgets('content tabs switch between grid and empty states',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // The grid builds lazily: bring it into the finder window first.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+
+      // Posts grid by default.
+      expect(find.byIcon(Icons.image_outlined), findsWidgets);
+
+      await tester.ensureVisible(find.byIcon(Icons.movie_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.movie_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No videos yet'), findsOneWidget);
+      expect(find.byIcon(Icons.image_outlined), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.account_box));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No tagged posts yet'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.grid_on));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.image_outlined), findsWidgets);
+      expect(find.text('No videos yet'), findsNothing);
+    });
+
+    testWidgets('suggestions support dismiss and follow', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Discover people'));
+      await tester.pumpAndSettle();
+
+      // Dismiss the first card.
+      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Maya Chen'), findsNothing);
+      expect(find.text('Follow'), findsNWidgets(4));
+
+      // Follow the new first card (local state only).
+      await tester.tap(find.text('Follow').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsOneWidget);
+      expect(find.text('Follow'), findsNWidgets(3));
+    });
+
+    testWidgets('suggestions rail hides once every card is dismissed',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Discover people'));
+      await tester.pumpAndSettle();
+
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.byIcon(Icons.close).first);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Discover people'), findsNothing);
+      expect(find.text('Follow'), findsNothing);
+    });
+  });
+
+  group('ProfileScreen — layout', () {
+    testWidgets('no overflow on a 320dp screen with long identity content',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 1280);
+      tester.view.devicePixelRatio = 2.0; // 320 x 640 logical
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      when(() => mockApiService.getProfile()).thenAnswer((_) async => UserProfile(
+            id: 'user-1',
+            email: 'test@flux.test',
+            username: 'averyveryverylongusername',
+            displayName: 'A Very Long Display Name That Keeps Going On',
+            avatarUrl: null,
+            bio: 'A deliberately long biography that wraps across several '
+                'lines so the narrowest supported layout has to handle it '
+                'gracefully without ever overflowing.',
+            isVerified: true,
+            createdAt: DateTime(2026, 1, 1),
+          ));
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // Widget tests fail automatically on layout overflow exceptions;
+      // reaching this point means the 320-wide layout is clean.
+      expect(tester.takeException(), isNull);
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('averyveryverylongusername'), findsOneWidget);
     });
   });
 }
