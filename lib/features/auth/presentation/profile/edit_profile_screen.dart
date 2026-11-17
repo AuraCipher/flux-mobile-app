@@ -174,7 +174,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     String? error,
   }) {
     return InputDecoration(
+      // The global theme defines its own outlined enabled/focused/error
+      // borders, which would paint a box inside the frame in every state —
+      // pin every border state to none so the outline comes only from the
+      // shared [EditProfileFieldFrame].
       border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      focusedErrorBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
       filled: false,
       isDense: true,
       contentPadding: EdgeInsets.zero,

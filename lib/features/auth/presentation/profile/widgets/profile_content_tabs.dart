@@ -79,15 +79,19 @@ class _TabCell extends StatelessWidget {
           children: [
             Icon(spec.icon, size: 26, color: color),
             const SizedBox(height: 5),
-            // Active-tab indicator: a full-width line for the selected tab,
-            // hairline-neutral for the rest. Kept at half its original
-            // thickness so it doesn't read as a heavy bar.
-            Container(
-              height: 1,
-              width: double.infinity,
-              color: selected
-                  ? FluxColors.textPrimary
-                  : Colors.transparent,
+            // Active-tab indicator: a half-width line centred under the
+            // selected tab's icon (the earlier full-width version read as
+            // a heavy bar). Inactive tabs stay transparent.
+            Align(
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                child: Container(
+                  height: 2,
+                  color: selected
+                      ? FluxColors.textPrimary
+                      : Colors.transparent,
+                ),
+              ),
             ),
           ],
         ),
