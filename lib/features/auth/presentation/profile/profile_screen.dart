@@ -74,8 +74,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final bio = profile?.bio;
 
     if (username.isEmpty) {
-      // Nothing cached and nothing loaded (e.g. standalone deep link while
-      // unauthenticated) — keep the old error/retry behaviour available.
+      // Fresh session with nothing cached anywhere: while the first load
+      // is in flight, show a stable loading presentation instead of
+      // flashing an identity that isn't known yet (Task 04 §5).
+      if (profileState.isLoading) {
+        return const _ProfileLoadingView();
+      }
+
+      // Nothing cached and the load failed (e.g. standalone deep link
+      // while unauthenticated) — keep the old error/retry behaviour.
       return AuthScaffold(
         title: 'Profile',
         child: Center(
@@ -124,16 +131,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 displayName: displayName,
                 username: username,
                 avatarUrl: avatarUrl,
-                postsCount: ProfilePlaceholderData.placeholderPostCount,
-                followersCount: ProfilePlaceholderData.followersCount,
-                followingCount: ProfilePlaceholderData.followingCount,
+                // Task 04: identity fields above are real. The backend's
+                // authenticated profile response (inspected) exposes no
+                // post or follow counts and no such tables exist yet, so 0
+                // is shown instead of an invented number. Wire real counts
+                // here when the backend adds them.
+                postsCount: 0,
+                followersCount: 0,
+                followingCount: 0,
               ),
             ),
             SliverToBoxAdapter(
               child: ProfileBioSection(bio: bio),
             ),
-            // Non-blocking load failure with cached identity still showing.
-            if (profileState.error != null && profile == null)
+            // Non-blocking load failure with cached identity still showing
+            // (Task 04: the cached profile survives a failed refresh, so
+            // the row appears alongside it too).
+            if (profileState.error != null)
               SliverToBoxAdapter(
                 child: _LoadErrorRow(
                   error: profileState.error!,
@@ -162,6 +176,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Stable loading presentation for a fresh session whose profile is not
+/// cached anywhere yet (Task 04 §5): no placeholder identity flashes while
+/// the first load is in flight.
+class _ProfileLoadingView extends StatelessWidget {
+  const _ProfileLoadingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: FluxColors.background,
+      body: Center(
+        child: CircularProgressIndicator(color: FluxColors.accent),
       ),
     );
   }

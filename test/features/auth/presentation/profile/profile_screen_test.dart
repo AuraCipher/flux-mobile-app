@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,12 +10,14 @@ import 'package:flux/app/spacing.dart';
 import 'package:flux/core/network/api_exception.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
+import 'package:flux/features/auth/presentation/profile/edit_profile_screen.dart';
 import 'package:flux/features/auth/presentation/profile/profile_placeholder_data.dart';
 import 'package:flux/features/auth/presentation/profile/profile_screen.dart';
 import 'package:flux/features/auth/presentation/profile/widgets/profile_suggested_section.dart';
 import 'package:flux/features/auth/providers/auth_provider.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/features/auth/providers/auth_state.dart';
+import 'package:flux/features/auth/providers/profile_provider.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
 
 class MockAuthApiService extends Mock implements AuthApiService {}
@@ -83,7 +87,7 @@ AuthStorage _authStorage() {
   return AuthStorage(SecureStorage(mock));
 }
 
-Widget _app({bool authenticatedAuthState = false}) {
+Widget _app({bool authenticatedAuthState = false, bool realEditScreen = false}) {
   final overrides = <Override>[
     authApiServiceProvider.overrideWithValue(mockApiService),
     authRepositoryProvider.overrideWithValue(mockRepository),
@@ -107,7 +111,9 @@ Widget _app({bool authenticatedAuthState = false}) {
           GoRoute(
             path: '/profile/edit',
             name: 'editProfile',
-            builder: (_, __) => const _MarkerScreen('Edit Profile Screen'),
+            builder: (_, __) => realEditScreen
+                ? const EditProfileScreen()
+                : const _MarkerScreen('Edit Profile Screen'),
           ),
           GoRoute(
             path: '/profile/change-password',
@@ -158,11 +164,11 @@ void main() {
       expect(find.byIcon(Icons.group_outlined), findsOneWidget);
       expect(find.byIcon(Icons.menu), findsOneWidget);
 
-      // §3B identity: display name + placeholder stats.
+      // §3B identity: display name + real counts. The backend's profile
+      // response has no post/follow counts yet (Task 04), so the three
+      // stats render as 0 instead of the old mock numbers.
       expect(find.text('Test User'), findsOneWidget);
-      expect(find.text('9'), findsOneWidget);
-      expect(find.text('186'), findsOneWidget);
-      expect(find.text('204'), findsOneWidget);
+      expect(find.text('0'), findsNWidgets(3));
       expect(find.text('posts'), findsOneWidget);
       expect(find.text('followers'), findsOneWidget);
       expect(find.text('following'), findsOneWidget);
@@ -530,6 +536,138 @@ void main() {
         find.byType(SliverPersistentHeader),
       );
       expect(header.pinned, isTrue);
+    });
+  });
+
+  group('ProfileScreen — real profile data (Task 04)', () {
+    testWidgets(
+        'a fresh session shows a loading presentation, not placeholder identity',
+        (tester) async {
+      final gate = Completer<UserProfile>();
+      when(() => mockApiService.getProfile()).thenAnswer((_) => gate.future);
+
+      await tester.pumpWidget(_app());
+      // Bounded pumps: the loading view holds an infinite spinner, so
+      // pumpAndSettle would never settle while it is on screen.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Loading: a stable spinner, no flashed identity and no error copy.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Profile unavailable'), findsNothing);
+      expect(find.text('testuser'), findsNothing);
+      expect(find.text('Test User'), findsNothing);
+
+      // Resolving the load swaps to the real identity.
+      gate.complete(_baselineProfile());
+      await tester.pump(); // resolve the future
+      await tester.pumpAndSettle(); // spinner unmounted, layout settles
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('testuser'), findsOneWidget);
+      expect(find.text('Test User'), findsOneWidget);
+    });
+
+    testWidgets('missing bio and avatar fall back to the existing empty '
+        'presentation without invented data', (tester) async {
+      when(() => mockApiService.getProfile()).thenAnswer(
+        (_) async => UserProfile(
+          id: 'user-1',
+          email: 'test@flux.test',
+          username: 'testuser',
+          displayName: null,
+          avatarUrl: null,
+          bio: null,
+          isVerified: false,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // No bio section content; display name falls back to the username.
+      expect(find.text('Hello Flux'), findsNothing);
+      expect(find.text('testuser'), findsWidgets);
+
+      // The avatar renders the letter fallback (no crash, no fake image).
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'a failed refresh keeps the cached profile visible with an inline retry',
+        (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // First load succeeded — real identity on screen.
+      expect(find.text('testuser'), findsOneWidget);
+
+      // A later refresh fails (e.g. offline after mount).
+      when(() => mockApiService.getProfile()).thenThrow(
+        const ApiException(message: 'Server error'),
+      );
+      await ProviderScope.containerOf(
+        tester.element(find.byType(ProfileScreen)),
+      ).read(profileProvider.notifier).loadProfile();
+      await tester.pumpAndSettle();
+
+      // The cached profile survives the failure and the retry row shows.
+      expect(find.text('testuser'), findsOneWidget);
+      expect(find.text('Test User'), findsOneWidget);
+      expect(find.text("Couldn't load profile details."), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
+    testWidgets(
+        'editing the profile propagates to the Profile screen on return',
+        (tester) async {
+      when(() => mockApiService.updateProfile(
+            displayName: any(named: 'displayName'),
+            username: any(named: 'username'),
+            avatarUrl: any(named: 'avatarUrl'),
+            bio: any(named: 'bio'),
+          )).thenAnswer(
+        (_) async => UserProfile(
+          id: 'user-1',
+          email: 'test@flux.test',
+          username: 'testuser',
+          displayName: 'Renamed User',
+          avatarUrl: null,
+          bio: 'Freshly edited bio',
+          isVerified: true,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+
+      await tester.pumpWidget(_app(realEditScreen: true));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+
+      // Real edit screen: change name + bio and save.
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'Renamed User',
+      );
+      await tester.enterText(find.byType(TextField).at(2), 'Freshly edited bio');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      // Back on the profile: the updated values are displayed (Task 04
+      // §6.2/§6.4) without needing a manual reload.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 1200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Renamed User'), findsOneWidget);
+      expect(find.text('Freshly edited bio'), findsOneWidget);
+      expect(find.text('Test User'), findsNothing);
     });
   });
 

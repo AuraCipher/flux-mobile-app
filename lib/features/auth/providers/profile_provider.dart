@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../services/auth_api_service.dart';
 import 'auth_provider.dart';
+import 'auth_state.dart';
 
 class ProfileState {
   final bool isLoading;
@@ -57,13 +58,46 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       final profile = await _apiService.getProfile();
       state = ProfileState(isLoading: false, profile: profile);
     } on ApiException catch (e) {
-      state = ProfileState(isLoading: false, error: e.message);
+      // Task 04: a failed refresh must not blank out the identity the user
+      // is already looking at — keep the last valid cached profile and
+      // surface the failure as a non-blocking inline error instead.
+      state = state.copyWith(isLoading: false, error: e.message);
     } catch (_) {
-      state = const ProfileState(
+      state = state.copyWith(
         isLoading: false,
         error: 'Failed to load profile. Please try again.',
       );
     }
+  }
+
+  /// Drops all cached profile data. Called when the authenticated account
+  /// changes (logout, or login as a different user) so the previous
+  /// account's profile can never be displayed to another user.
+  void reset() => state = const ProfileState();
+
+  /// Task 04 §6.7 — account-switch safety. The profile cache must never
+  /// outlive its owning session:
+  ///  - leaving a real authenticated session (logout) drops the cache;
+  ///  - the state resolving to a DIFFERENT authenticated user drops it, so
+  ///    user B never glimpses user A's profile while B's first load is in
+  ///    flight.
+  /// The previous value guards both branches: a listener attached while a
+  /// load is already in flight (cold start, tests) cannot wipe valid data,
+  /// and a same-user rebuild (silent token refresh, edit propagation) is a
+  /// no-op.
+  void syncWithAuth(AsyncValue<AuthState>? prev, AsyncValue<AuthState> next) {
+    final wasAuthenticated = prev?.valueOrNull is AuthStateAuthenticated;
+    final auth = next.valueOrNull;
+    if (auth is AuthStateAuthenticated) {
+      final profile = state.profile;
+      if (profile != null &&
+          auth.userId.isNotEmpty &&
+          profile.id != auth.userId) {
+        reset();
+      }
+      return;
+    }
+    if (wasAuthenticated) reset();
   }
 
   /// Sends the given profile changes to the backend. Only non-null fields
@@ -168,5 +202,13 @@ final profileProvider =
     StateNotifierProvider<ProfileNotifier, ProfileState>((ref) {
   final apiService = ref.watch(authApiServiceProvider);
   final authNotifier = ref.watch(authStateProvider.notifier);
-  return ProfileNotifier(apiService, authNotifier);
+  final notifier = ProfileNotifier(apiService, authNotifier);
+
+  // (Doc comment on ProfileNotifier.syncWithAuth.)
+  ref.listen<AsyncValue<AuthState>>(
+    authStateProvider,
+    (prev, next) => notifier.syncWithAuth(prev, next),
+  );
+
+  return notifier;
 });

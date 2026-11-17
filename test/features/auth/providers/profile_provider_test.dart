@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,6 +9,8 @@ import 'package:flux/core/network/api_exception.dart';
 import 'package:flux/core/storage/auth_storage.dart';
 import 'package:flux/core/storage/secure_storage.dart';
 import 'package:flux/features/auth/providers/auth_repository.dart';
+import 'package:flux/features/auth/providers/auth_state.dart';
+import 'package:flux/features/auth/providers/auth_provider.dart';
 import 'package:flux/features/auth/providers/profile_provider.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
 
@@ -74,6 +77,58 @@ AuthStorage _emptyAuthStorage() {
       .thenAnswer((_) async {});
   when(() => mock.delete(key: any(named: 'key'))).thenAnswer((_) async {});
   return AuthStorage(SecureStorage(mock));
+}
+
+/// A map-backed secure storage so a prior session can be seeded into
+/// [backing] before the container starts (same pattern as the
+/// propagation tests).
+AuthStorage _sessionStorage(Map<String, String> backing) {
+  final mock = MockFlutterSecureStorage();
+  when(() => mock.read(key: any(named: 'key')))
+      .thenAnswer((inv) async => backing[inv.namedArguments[#key] as String]);
+  when(() => mock.write(key: any(named: 'key'), value: any(named: 'value')))
+      .thenAnswer((inv) async {
+    backing[inv.namedArguments[#key] as String] =
+        inv.namedArguments[#value] as String;
+  });
+  when(() => mock.delete(key: any(named: 'key'))).thenAnswer((inv) async {
+    backing.remove(inv.namedArguments[#key] as String);
+  });
+  return AuthStorage(SecureStorage(mock));
+}
+
+/// A cached session for `testuser` (id `user-1`) — what a real previous
+/// login leaves behind, so the AuthNotifier restores authenticated.
+Map<String, String> _seededBacking() {
+  final backing = <String, String>{};
+  backing
+    ..['auth_access_token'] = 'access-old'
+    ..['auth_refresh_token'] = 'refresh-old'
+    ..['auth_session_flag'] = 'true'
+    ..['auth_remember_me'] = 'true'
+    ..['auth_cached_at'] = '2026-01-01T00:00:00.000'
+    ..['auth_user_data'] = jsonEncode({
+      'id': 'user-1',
+      'email': 'test@flux.test',
+      'username': 'testuser',
+      'displayName': 'Test User',
+      'avatarUrl': 'https://example.com/old.png',
+    });
+  return backing;
+}
+
+Future<ProviderContainer> _sessionContainer() async {
+  final container = ProviderContainer(
+    overrides: [
+      authApiServiceProvider.overrideWithValue(mockApiService),
+      authRepositoryProvider.overrideWithValue(mockRepository),
+      authStorageProvider.overrideWithValue(_sessionStorage(_seededBacking())),
+    ],
+  );
+  addTearDown(container.dispose);
+  // Deterministic start: session restoration has fully resolved.
+  await container.read(authStateProvider.future);
+  return container;
 }
 
 void main() {
@@ -264,6 +319,102 @@ void main() {
       gate.complete(_profile(bio: 'first'));
       expect(await first, isTrue);
       expect(container.read(profileProvider).isUpdating, isFalse);
+    });
+  });
+
+  group('ProfileNotifier — Task 04 (cache preservation + account switch)',
+      () {
+    test('a failed refresh keeps the last valid cached profile and surfaces '
+        'the error', () async {
+      final profile = _profile();
+      when(() => mockApiService.getProfile()).thenAnswer((_) async => profile);
+      final container = _container();
+      final notifier = container.read(profileProvider.notifier);
+
+      await notifier.loadProfile();
+      expect(container.read(profileProvider).profile, profile);
+
+      // A later refresh fails — the cache must survive (Task 04 §6).
+      when(() => mockApiService.getProfile())
+          .thenThrow(const ApiException(message: 'Server error'));
+      await notifier.loadProfile();
+
+      final state = container.read(profileProvider);
+      expect(state.isLoading, isFalse);
+      expect(state.profile, profile);
+      expect(state.error, 'Server error');
+    });
+
+    test('logout drops the cached profile so the next account cannot see it',
+        () async {
+      when(() => mockApiService.getProfile()).thenAnswer((_) async => _profile());
+      final container = await _sessionContainer();
+      final notifier = container.read(profileProvider.notifier);
+
+      await notifier.loadProfile();
+      expect(container.read(profileProvider).profile, isNotNull);
+
+      await container.read(authStateProvider.notifier).logout();
+
+      final state = container.read(profileProvider);
+      expect(state.profile, isNull);
+      expect(state.error, isNull);
+      expect(
+        container.read(authStateProvider).value,
+        isA<AuthStateUnauthenticated>(),
+      );
+    });
+
+    test('logging in as another account resets the previous account\'s '
+        'cached profile', () async {
+      when(() => mockApiService.getProfile()).thenAnswer((_) async => _profile());
+      final container = await _sessionContainer();
+
+      await container.read(profileProvider.notifier).loadProfile();
+      expect(container.read(profileProvider).profile!.id, 'user-1');
+
+      when(() => mockRepository.login('buser', 'pw-b')).thenAnswer(
+        (_) async => AuthLoginResult(
+          accessToken: 'at-b',
+          refreshToken: 'rt-b',
+          user: const {
+            'id': 'user-2',
+            'email': 'b@flux.test',
+            'username': 'buser',
+            'displayName': 'B User',
+          },
+        ),
+      );
+      await container.read(authStateProvider.notifier).login('buser', 'pw-b');
+
+      final state = container.read(profileProvider);
+      expect(state.profile, isNull);
+      expect(
+        (container.read(authStateProvider).value! as AuthStateAuthenticated)
+            .userId,
+        'user-2',
+      );
+    });
+
+    test('a same-user session refresh keeps the loaded profile', () async {
+      final profile = _profile();
+      when(() => mockApiService.getProfile()).thenAnswer((_) async => profile);
+      final container = await _sessionContainer();
+      final notifier = container.read(profileProvider.notifier);
+
+      await notifier.loadProfile();
+
+      // Silent refresh / edit-propagation path: auth → auth, same userId.
+      await container
+          .read(authStateProvider.notifier)
+          .updateCachedProfile(displayName: 'Silently Refreshed');
+
+      expect(
+        (container.read(authStateProvider).value! as AuthStateAuthenticated)
+            .userId,
+        'user-1',
+      );
+      expect(container.read(profileProvider).profile, profile);
     });
   });
 }
