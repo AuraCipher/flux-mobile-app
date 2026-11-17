@@ -52,9 +52,11 @@ class _MainShellState extends ConsumerState<MainShell> {
         child: Column(
           children: [
             // The profile destination renders its own full-bleed header
-            // (create / username / connections / menu) — the global
-            // wordmark header stays on the other four tabs only. Nav order
-            // and the dock are unchanged.
+            // (create / username / connections / menu) and manages its own
+            // status-bar inset — the global wordmark header AND the offline
+            // banner row stay on the other four tabs only, otherwise their
+            // SafeArea would stack a second blank strip above the profile
+            // header. Nav order and the dock are unchanged.
             if (_currentIndex != 4)
               SafeArea(
                 top: true,
@@ -64,11 +66,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                   onNotificationsTap: () => context.pushNamed('notifications'),
                 ),
               ),
-            SafeArea(
-              top: _currentIndex == 4,
-              bottom: false,
-              child: const OfflineBanner(),
-            ),
+            if (_currentIndex != 4)
+              const SafeArea(
+                top: true,
+                bottom: false,
+                child: OfflineBanner(),
+              ),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,

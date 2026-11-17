@@ -77,12 +77,13 @@ class _TabCell extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(spec.icon, size: 22, color: color),
+            Icon(spec.icon, size: 26, color: color),
             const SizedBox(height: 5),
-            // Active-tab indicator: a full-width accent line for the
-            // selected tab, hairline-neutral for the rest.
+            // Active-tab indicator: a full-width line for the selected tab,
+            // hairline-neutral for the rest. Kept at half its original
+            // thickness so it doesn't read as a heavy bar.
             Container(
-              height: 2,
+              height: 1,
               width: double.infinity,
               color: selected
                   ? FluxColors.textPrimary

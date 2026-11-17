@@ -167,12 +167,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   /// Borderless input style — the rounded outline comes from the shared
   /// [EditProfileFieldFrame], so every field family renders identically.
+  /// [filled] is pinned to false because the global theme fills inputs with
+  /// a grey surface, which would paint a second box inside the frame.
   InputDecoration _inputDecoration({
     String? hint,
     String? error,
   }) {
     return InputDecoration(
       border: InputBorder.none,
+      filled: false,
       isDense: true,
       contentPadding: EdgeInsets.zero,
       hintText: hint,
