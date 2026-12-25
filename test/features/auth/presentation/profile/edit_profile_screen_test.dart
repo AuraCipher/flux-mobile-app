@@ -43,6 +43,8 @@ void _stubUpdateProfileSuccess() {
         username: any(named: 'username'),
         avatarUrl: any(named: 'avatarUrl'),
         bio: any(named: 'bio'),
+        gender: any(named: 'gender'),
+        aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
       )).thenAnswer((_) async => _baselineProfile());
 }
 
@@ -52,6 +54,8 @@ void _stubUpdateProfileFailure(ApiException error) {
         username: any(named: 'username'),
         avatarUrl: any(named: 'avatarUrl'),
         bio: any(named: 'bio'),
+        gender: any(named: 'gender'),
+        aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
       )).thenThrow(error);
 }
 
@@ -61,6 +65,8 @@ void _verifyNeverUpdateProfile() => verifyNever(() => mockApiService
       username: any(named: 'username'),
       avatarUrl: any(named: 'avatarUrl'),
       bio: any(named: 'bio'),
+      gender: any(named: 'gender'),
+      aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
     ));
 
 AuthStorage _authStorage() {
@@ -124,8 +130,9 @@ Future<void> _openScreen(
   await tester.pumpAndSettle();
 }
 
-/// The four fields always render in this order.
-enum _Field { displayName, username, bio, avatarUrl }
+/// The editable form fields always render in this order. Task 05 removed
+/// Avatar URL and Pronouns — only these three remain.
+enum _Field { displayName, username, bio }
 
 Future<void> _enterField(WidgetTester tester, _Field field, String text) async {
   await tester.enterText(find.byType(TextField).at(field.index), text);
@@ -155,7 +162,7 @@ void main() {
   });
 
   group('EditProfileScreen — rendering', () {
-    testWidgets('shows the current profile values in all four fields',
+    testWidgets('shows the current profile values in the three fields',
         (tester) async {
       await _openScreen(tester);
 
@@ -168,11 +175,17 @@ void main() {
         'testuser',
       );
       expect(_fieldWidget(tester, _Field.bio).controller!.text, 'Hello Flux');
-      expect(
-        _fieldWidget(tester, _Field.avatarUrl).controller!.text,
-        'https://example.com/old.png',
-      );
       expect(find.text('Save Changes'), findsOneWidget);
+    });
+
+    testWidgets('Avatar URL and Pronouns no longer exist in the form',
+        (tester) async {
+      await _openScreen(tester);
+
+      expect(find.text('Avatar URL'), findsNothing);
+      expect(find.text('Pronouns'), findsNothing);
+      expect(find.text('Add your pronouns'), findsNothing);
+      expect(find.byType(TextField), findsNWidgets(3));
     });
   });
 
@@ -208,46 +221,6 @@ void main() {
       _verifyNeverUpdateProfile();
     });
 
-    testWidgets('rejects a javascript: avatar URL before any request',
-        (tester) async {
-      await _openScreen(tester);
-      await _enterField(tester, _Field.avatarUrl, 'javascript:alert(1)');
-      await tester.pumpAndSettle();
-
-      await _save(tester);
-      await tester.pumpAndSettle();
-
-      expect(
-        _fieldWidget(tester, _Field.avatarUrl).decoration!.errorText,
-        'Only HTTP and HTTPS URLs are supported',
-      );
-      _verifyNeverUpdateProfile();
-    });
-
-    testWidgets('rejects a data: avatar URL and a relative path',
-        (tester) async {
-      await _openScreen(tester);
-
-      await _enterField(tester, _Field.avatarUrl, 'data:image/png;base64,AAAA');
-      await tester.pumpAndSettle();
-      await _save(tester);
-      await tester.pumpAndSettle();
-      expect(
-        _fieldWidget(tester, _Field.avatarUrl).decoration!.errorText,
-        'Only HTTP and HTTPS URLs are supported',
-      );
-
-      await _enterField(tester, _Field.avatarUrl, '/relative/path.png');
-      await tester.pumpAndSettle();
-      await _save(tester);
-      await tester.pumpAndSettle();
-      expect(
-        _fieldWidget(tester, _Field.avatarUrl).decoration!.errorText,
-        'Enter a valid HTTP or HTTPS URL',
-      );
-      _verifyNeverUpdateProfile();
-    });
-
     testWidgets('rejects a bio longer than 500 characters', (tester) async {
       await _openScreen(tester);
       await _enterField(tester, _Field.bio, 'a' * 501);
@@ -279,25 +252,25 @@ void main() {
       _verifyNeverUpdateProfile();
     });
 
-    testWidgets('accepts an http:// avatar URL and a 30-char username',
-        (tester) async {
+    testWidgets('accepts a 30-character username', (tester) async {
       _stubUpdateProfileSuccess();
       await _openScreen(tester);
 
       await _enterField(tester, _Field.username, 'a' * 30);
-      await _enterField(tester, _Field.avatarUrl, 'http://example.com/a.png');
       await tester.pumpAndSettle();
 
       await _save(tester);
       await tester.pumpAndSettle();
 
-      // Both changes went through and the screen popped back.
+      // The change went through and the screen popped back.
       expect(find.text('Open Edit'), findsOneWidget);
       verify(() => mockApiService.updateProfile(
             displayName: null,
             username: 'a' * 30,
-            avatarUrl: 'http://example.com/a.png',
+            avatarUrl: null,
             bio: null,
+            gender: null,
+            aiGeneratedProfile: null,
           )).called(1);
     });
   });
@@ -319,6 +292,8 @@ void main() {
             username: null,
             avatarUrl: null,
             bio: null,
+            gender: null,
+            aiGeneratedProfile: null,
           )).called(1);
       expect(find.text('Open Edit'), findsOneWidget);
     });
@@ -338,6 +313,8 @@ void main() {
             username: null,
             avatarUrl: null,
             bio: null,
+            gender: null,
+            aiGeneratedProfile: null,
           )).called(1);
     });
 
@@ -357,24 +334,20 @@ void main() {
             username: null,
             avatarUrl: null,
             bio: '',
+            gender: null,
+            aiGeneratedProfile: null,
           )).called(1);
       expect(find.text('Open Edit'), findsOneWidget);
     });
 
-    testWidgets(
-        'an emptied avatar URL is preserved (API cannot clear it) and no '
-        'request is made when nothing changed', (tester) async {
+    testWidgets('saving with nothing changed pops without a request',
+        (tester) async {
       _stubUpdateProfileSuccess();
       await _openScreen(tester);
-
-      await _enterField(tester, _Field.avatarUrl, '');
-      await tester.pumpAndSettle();
 
       await _save(tester);
       await tester.pumpAndSettle();
 
-      // Emptied avatar URL = "no change" (the API has no clear path), and
-      // with nothing else edited the save short-circuits without a request.
       _verifyNeverUpdateProfile();
       expect(find.text('Open Edit'), findsOneWidget);
     });
@@ -497,6 +470,8 @@ void main() {
             username: any(named: 'username'),
             avatarUrl: any(named: 'avatarUrl'),
             bio: any(named: 'bio'),
+            gender: any(named: 'gender'),
+            aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
           )).thenAnswer((_) => gate.future);
 
       await _openScreen(tester);
@@ -518,6 +493,8 @@ void main() {
             username: any(named: 'username'),
             avatarUrl: any(named: 'avatarUrl'),
             bio: any(named: 'bio'),
+            gender: any(named: 'gender'),
+            aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
           )).called(1);
 
       gate.complete(_baselineProfile());
@@ -540,39 +517,43 @@ void main() {
       expect(find.byType(FluxAvatar), findsNWidgets(2));
       expect(find.text('Edit picture or avatar'), findsOneWidget);
 
-      // §5 main fields in the reference order — Pronouns sits between
-      // Username and Bio; Avatar URL stays below Bio (existing
-      // functionality the task preserves).
+      // §5 main fields — Pronouns and Avatar URL were removed in Task 05.
       double topOf(String label) => tester.getTopLeft(find.text(label)).dy;
       final name = topOf('Name');
       final username = topOf('Username');
-      final pronouns = topOf('Pronouns');
       final bio = topOf('Bio');
-      final avatarUrl = topOf('Avatar URL');
       expect(name, lessThan(username));
-      expect(username, lessThan(pronouns));
-      expect(pronouns, lessThan(bio));
-      expect(bio, lessThan(avatarUrl));
+      expect(username, lessThan(bio));
+      expect(find.text('Pronouns'), findsNothing);
+      expect(find.text('Avatar URL'), findsNothing);
 
       // §6 links row.
       expect(find.text('Links'), findsOneWidget);
       expect(find.text('Add link'), findsOneWidget);
+      expect(find.text('No links added yet.'), findsOneWidget);
 
       // §7 banners section with its two-level hierarchy.
       expect(find.text('Banners'), findsOneWidget);
       expect(find.text('Add music, profiles and more.'), findsOneWidget);
       expect(find.text('Add banners'), findsOneWidget);
+      expect(find.text('No banners added yet.'), findsOneWidget);
 
       // §8 gender selector container with its dropdown indicator.
       expect(find.text('Gender'), findsOneWidget);
       expect(find.text('Prefer not to say'), findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
 
-      // §9 reorder grid row with its subtle affordance.
+      // §9 reorder grid row with its subtle affordance, disabled (dimmed).
       expect(find.text('Reorder grid'), findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_right), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity == 0.4,
+        ),
+        findsOneWidget,
+      );
 
-      // §10 AI-generated profile section with its presentational switch.
+      // §10 AI-generated profile section with its persisted switch.
       expect(find.text('AI-generated profile'), findsOneWidget);
       expect(find.textContaining('AI-generated person'), findsOneWidget);
       expect(find.text('Learn more'), findsOneWidget);
@@ -590,42 +571,6 @@ void main() {
 
       expect(find.text('Open Edit'), findsOneWidget);
       expect(find.text('Edit profile'), findsNothing);
-    });
-
-    testWidgets('visual-only sections never reach the API', (tester) async {
-      _stubUpdateProfileSuccess();
-      await _openScreen(tester);
-
-      // Poke every visual placeholder: toggle the switch and tap the
-      // accent links and static rows.
-      await tester.ensureVisible(find.byType(Switch));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-
-      for (final target in [
-        'Edit picture or avatar',
-        'Add link',
-        'Add banners',
-        'Learn more',
-        'Reorder grid',
-      ]) {
-        await tester.ensureVisible(find.text(target));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(target));
-        await tester.pumpAndSettle();
-      }
-
-      // None of pronouns/gender/links/banners/AI exists in the update
-      // contract, so nothing may have been sent.
-      _verifyNeverUpdateProfile();
-      expect(find.text('Save Changes'), findsOneWidget);
-
-      // A save with nothing changed still short-circuits: pops back
-      // without a request.
-      await _save(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('Open Edit'), findsOneWidget);
     });
 
     testWidgets('no overflow on a 320dp screen with long values',
@@ -648,6 +593,21 @@ void main() {
               'gracefully without ever overflowing.',
           isVerified: true,
           createdAt: DateTime(2026, 1, 1),
+          links: [
+            ProfileLink(
+              id: 'link-1',
+              title: 'A very long link title that should be ellipsized',
+              url: 'https://example.com/a/very/long/path/that/keeps/going',
+            ),
+          ],
+          banners: [
+            ProfileBanner(
+              id: 'banner-1',
+              kind: 'music',
+              title: 'A very long banner title that should be ellipsized',
+              url: 'https://music.example.com/a/very/long/playlist/path',
+            ),
+          ],
         ),
       );
 

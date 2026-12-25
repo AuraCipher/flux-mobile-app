@@ -3,15 +3,19 @@ import '../../../../../app/colors.dart';
 import '../../../../../app/spacing.dart';
 
 /// Primary action row (Task 03A §1): Edit Profile — Share Profile. Edit
-/// Profile is the only live action: it opens the existing Edit Profile
-/// screen in one direct step. Share Profile is a visual placeholder until
-/// its feature ships. (The Discover button was removed in Task 03A; the
-/// suggested-accounts section is untouched and still lives further down
-/// the profile page.)
+/// Profile opens the existing Edit Profile screen in one direct step.
+/// Share Profile (Task 05) invokes the native share sheet with the profile
+/// link. (The Discover button was removed in Task 03A; the suggested-
+/// accounts section is untouched and still lives further down the page.)
 class ProfileActionRow extends StatelessWidget {
   final VoidCallback onEditProfile;
+  final VoidCallback onShareProfile;
 
-  const ProfileActionRow({super.key, required this.onEditProfile});
+  const ProfileActionRow({
+    super.key,
+    required this.onEditProfile,
+    required this.onShareProfile,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +36,11 @@ class ProfileActionRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.sm),
-          const Expanded(
-            child: _ActionButton(label: 'Share Profile'),
+          Expanded(
+            child: _ActionButton(
+              label: 'Share Profile',
+              onTap: onShareProfile,
+            ),
           ),
         ],
       ),

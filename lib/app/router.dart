@@ -11,6 +11,7 @@ import '../features/auth/presentation/password/reset_password_screen.dart';
 import '../features/auth/presentation/profile/profile_screen.dart';
 import '../features/auth/presentation/profile/edit_profile_screen.dart';
 import '../features/auth/presentation/profile/change_password_screen.dart';
+import '../features/auth/presentation/profile/public_profile_screen.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/friends/presentation/search_users_screen.dart';
 import '../features/friends/presentation/friends_list_screen.dart';
@@ -103,6 +104,16 @@ class _VerifiedScreen extends StatelessWidget {
   }
 }
 
+/// True for the shareable public profile viewer (`/profile/<username>`).
+/// The static profile sub-routes (edit, change-password) stay protected.
+bool _isPublicProfilePath(String location) {
+  const prefix = '/profile/';
+  if (!location.startsWith(prefix)) return false;
+  final rest = location.substring(prefix.length);
+  if (rest.isEmpty || rest.contains('/')) return false;
+  return rest != 'edit' && rest != 'change-password';
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   // The GoRouter must be created exactly ONCE. Watching authStateProvider
   // directly recreated the router on every auth-state change — a failed
@@ -130,17 +141,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isInitializing = currentAuth is AuthStateInitial;
       final isAuthRoute = state.matchedLocation.startsWith('/auth');
       final isSplash = state.matchedLocation == '/';
+      // Task 05 — the shareable public profile viewer is reachable without
+      // an account. Its static siblings (/profile/edit and
+      // /profile/change-password) remain protected.
+      final isPublicProfile = _isPublicProfilePath(state.matchedLocation);
       // True only before auth has EVER resolved (app startup) — not during a
       // login attempt, whose previous (unauthenticated) value is preserved.
       final isRestoring = auth.isLoading && currentAuth == null;
 
-      // Show splash while auth is initializing.
+      // Show splash while auth is initializing. Public profile deep links
+      // survive initialization so a shared link opens without an account.
       if (isInitializing || isRestoring) {
-        return isSplash ? null : '/';
+        return isSplash || isPublicProfile ? null : '/';
       }
 
-      // Not logged in → auth screens stay public; everything else → login.
-      if (!isLoggedIn && !isAuthRoute) return '/auth/login';
+      // Not logged in → auth screens and the public profile stay public;
+      // everything else → login.
+      if (!isLoggedIn && !isAuthRoute && !isPublicProfile) {
+        return '/auth/login';
+      }
 
       // Logged in and on auth/splash → go to main shell
       if (isLoggedIn && (isAuthRoute || isSplash)) return '/shell';
@@ -199,6 +218,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/profile/change-password',
         name: 'changePassword',
         builder: (_, __) => const ChangePasswordScreen(),
+      ),
+      // Task 05 — shareable public profile (unauthenticated). Declared after
+      // the static profile sub-routes so `edit` / `change-password` can
+      // never be captured as a username.
+      GoRoute(
+        path: '/profile/:username',
+        name: 'publicProfile',
+        builder: (_, state) => PublicProfileScreen(
+          username: state.pathParameters['username']!,
+        ),
       ),
 
       // ─── Chat ───

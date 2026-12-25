@@ -14,18 +14,16 @@ import 'widgets/edit_profile_static_sections.dart';
 
 /// The Edit Profile screen (Task 03A restructure).
 ///
-/// Functionality is unchanged from Task 02: controllers and lifecycle,
-/// initial-value seeding, baseline comparison, changed-fields-only
-/// submission, empty-bio clearing, username validation, server-side error
-/// placement, duplicate-submit protection and cached-profile propagation.
+/// Functionality follows Task 02: controllers and lifecycle, initial-value
+/// seeding, baseline comparison, changed-fields-only submission, empty-bio
+/// clearing, username validation, server-side error placement,
+/// duplicate-submit protection and cached-profile propagation.
 ///
-/// The presentation now follows the reference structure: a back-arrow
-/// header, the identity-editing section, rounded outlined field containers
-/// (Name, Username, Pronouns*, Bio, Avatar URL) and the visual-only extras
-/// (Links, Banners, Gender*, Reorder grid, AI-generated profile*).
-///
-/// * Pronouns, Gender and the AI label are presentational placeholders —
-/// they never enter validation, the update payload or the profile model.
+/// Task 05: Avatar URL and Pronouns were removed from the form entirely.
+/// The top avatar section (and the stored `avatarUrl` used for display) is
+/// untouched. Links, Banners, Gender and the AI-generated-profile label are
+/// now functional and persist immediately (not through Save Changes), while
+/// Reorder grid stays visible but disabled.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -42,7 +40,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _displayNameCtrl;
   late final TextEditingController _usernameCtrl;
   late final TextEditingController _bioCtrl;
-  late final TextEditingController _avatarCtrl;
 
   /// Local client-side validation errors by field. Server errors are NOT
   /// stored here — they live in [ProfileState] and are placed by code.
@@ -58,7 +55,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _displayNameCtrl = TextEditingController();
     _usernameCtrl = TextEditingController();
     _bioCtrl = TextEditingController();
-    _avatarCtrl = TextEditingController();
 
     // Seed from the already-loaded profile. The normal path pushes this
     // screen from ProfileScreen after loadProfile() has completed.
@@ -71,7 +67,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _displayNameCtrl.dispose();
     _usernameCtrl.dispose();
     _bioCtrl.dispose();
-    _avatarCtrl.dispose();
     super.dispose();
   }
 
@@ -80,7 +75,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _displayNameCtrl.text = profile.displayName ?? '';
     _usernameCtrl.text = profile.username;
     _bioCtrl.text = profile.bio ?? '';
-    _avatarCtrl.text = profile.avatarUrl ?? '';
   }
 
   void _onChanged(String field) {
@@ -112,8 +106,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (usernameError != null) errors['username'] = usernameError;
     final bioError = ProfileValidation.bioError(_bioCtrl.text);
     if (bioError != null) errors['bio'] = bioError;
-    final avatarError = ProfileValidation.avatarUrlError(_avatarCtrl.text);
-    if (avatarError != null) errors['avatarUrl'] = avatarError;
     return errors;
   }
 
@@ -129,28 +121,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final name = _displayNameCtrl.text.trim();
     final username = _usernameCtrl.text.trim();
     final bio = _bioCtrl.text.trim();
-    final avatar = _avatarCtrl.text.trim();
 
     // Send only fields that actually changed (null = don't send — the
     // backend treats undefined fields as "no change").
     // - bio: an empty value IS sent — the API contract permits clearing it.
-    // - avatarUrl: an empty value is NOT sent — the current API contract
-    //   has no way to clear the stored URL, so an emptied field preserves
-    //   the existing value.
     // - displayName: cleared-with-existing-value is rejected by validation
     //   above (the API cannot clear it either).
     final changedDisplayName = name != (baseline.displayName ?? '') ? name : null;
     final changedUsername = username != baseline.username ? username : null;
     final changedBio = bio != (baseline.bio ?? '') ? bio : null;
-    final changedAvatarUrl =
-        avatar.isNotEmpty && avatar != (baseline.avatarUrl ?? '')
-            ? avatar
-            : null;
 
     if (changedDisplayName == null &&
         changedUsername == null &&
-        changedBio == null &&
-        changedAvatarUrl == null) {
+        changedBio == null) {
       // Nothing changed — no request is needed; return to the profile.
       if (mounted) context.pop();
       return;
@@ -160,7 +143,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       displayName: changedDisplayName,
       username: changedUsername,
       bio: changedBio,
-      avatarUrl: changedAvatarUrl,
     );
     if (ok && mounted) context.pop();
   }
@@ -262,10 +244,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     const SizedBox(height: Spacing.xl),
 
-                    // §5 main fields — Task-02 functional order preserved
-                    // for the editable inputs (displayName, username, bio,
-                    // avatarUrl); Pronouns is a static row in the reference
-                    // order between Username and Bio.
+                    // §5 main fields — Task-02 functional order preserved for
+                    // the editable inputs (displayName, username, bio).
+                    // Task 05 removed Pronouns and Avatar URL entirely.
                     EditProfileFieldFrame(
                       label: 'Name',
                       child: TextField(
@@ -301,20 +282,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: Spacing.lg),
-
-                    // §5 visual-only field: shown in the form order but
-                    // never editable, validated, submitted or persisted.
-                    const EditProfileFieldFrame(
-                      label: 'Pronouns',
-                      child: Text(
-                        'Add your pronouns',
-                        style: TextStyle(
-                          color: FluxColors.textSecondary,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: Spacing.lg),
                     EditProfileFieldFrame(
                       label: 'Bio',
                       child: TextField(
@@ -327,32 +294,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           hint: 'Add a short bio',
                           error: _fieldErrors['bio'],
                         ),
-                        textInputAction: TextInputAction.next,
+                        textInputAction: TextInputAction.done,
                         maxLines: 3,
                         onChanged: (_) => _onChanged('bio'),
                       ),
                     ),
-                    const SizedBox(height: Spacing.lg),
-                    EditProfileFieldFrame(
-                      label: 'Avatar URL',
-                      child: TextField(
-                        controller: _avatarCtrl,
-                        style: const TextStyle(
-                          color: FluxColors.textPrimary,
-                          fontSize: 15,
-                        ),
-                        decoration: _inputDecoration(
-                          hint: 'https://example.com/avatar.png',
-                          error: _fieldErrors['avatarUrl'],
-                        ),
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        onChanged: (_) => _onChanged('avatarUrl'),
-                      ),
-                    ),
                     const SizedBox(height: Spacing.xl),
 
-                    // §6–§10 visual-only sections.
+                    // §6–§10 — links, banners, gender and the AI label
+                    // persist immediately; the reorder grid is disabled.
                     const EditProfileLinksRow(),
                     const SizedBox(height: Spacing.xl),
                     const EditProfileBannersSection(),

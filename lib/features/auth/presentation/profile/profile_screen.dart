@@ -7,6 +7,7 @@ import '../widgets/flux_button.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/auth_state.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/profile_sharer.dart';
 import '../widgets/auth_scaffold.dart';
 import 'profile_placeholder_data.dart';
 import 'widgets/profile_action_row.dart';
@@ -56,6 +57,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // bio here stay current. Failure is non-blocking: the cached identity
     // still renders (offline-first), with a small inline retry.
     Future.microtask(() => ref.read(profileProvider.notifier).loadProfile());
+  }
+
+  /// Task 05 — Share Profile. Shares the display name, @username and the
+  /// backend-built public profile URL through the native share sheet. When
+  /// no profile has been fetched yet (offline / cold cache) the Flux deep
+  /// link is used instead, so the shared text still opens inside the app.
+  Future<void> _shareProfile() async {
+    final profile = ref.read(profileProvider).profile;
+    final auth = ref.read(authStateProvider).valueOrNull;
+    final authenticated = auth is AuthStateAuthenticated ? auth : null;
+    final username = profile?.username ?? authenticated?.username ?? '';
+    if (username.isEmpty) return;
+    final displayName =
+        profile?.displayName ?? authenticated?.displayName ?? username;
+    final profileUrl = profile?.profileUrl ?? 'flux://app/profile/$username';
+
+    try {
+      await ref.read(profileSharerProvider).shareProfile(
+            displayName: displayName,
+            username: username,
+            profileUrl: profileUrl,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the share sheet.')),
+      );
+    }
   }
 
   @override
@@ -159,6 +188,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             SliverToBoxAdapter(
               child: ProfileActionRow(
                 onEditProfile: () => context.pushNamed('editProfile'),
+                onShareProfile: _shareProfile,
               ),
             ),
             const SliverToBoxAdapter(child: ProfileSuggestedSection()),

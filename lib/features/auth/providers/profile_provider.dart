@@ -151,6 +151,115 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     }
   }
 
+  // --- Task 05 — immediate-save profile extras -----------------------------
+  //
+  // Gender, the AI-generated-profile label, links and banners save as soon
+  // as the user acts on them (they are not part of the main form's Save
+  // Changes). Failures are rethrown so the calling widget can show the
+  // server message next to the control that failed; `isUpdating` stays
+  // reserved for the main form.
+
+  Future<void> setGender(String gender) async {
+    final updated = await _apiService.updateProfile(gender: gender);
+    state = state.copyWith(profile: updated);
+  }
+
+  Future<void> setAiGeneratedProfile(bool enabled) async {
+    final updated =
+        await _apiService.updateProfile(aiGeneratedProfile: enabled);
+    state = state.copyWith(profile: updated);
+  }
+
+  Future<void> addLink({required String title, required String url}) async {
+    final link = await _apiService.createLink(title: title, url: url);
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(links: [...profile.links, link]),
+    );
+  }
+
+  Future<void> editLink(
+    String id, {
+    required String title,
+    required String url,
+  }) async {
+    final link = await _apiService.updateLink(id, title: title, url: url);
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(
+        links: [
+          for (final existing in profile.links)
+            if (existing.id == id) link else existing,
+        ],
+      ),
+    );
+  }
+
+  Future<void> removeLink(String id) async {
+    await _apiService.deleteLink(id);
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(
+        links:
+            profile.links.where((link) => link.id != id).toList(growable: false),
+      ),
+    );
+  }
+
+  Future<void> addBanner({
+    required String kind,
+    required String title,
+    required String url,
+  }) async {
+    final banner =
+        await _apiService.createBanner(kind: kind, title: title, url: url);
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(banners: [...profile.banners, banner]),
+    );
+  }
+
+  Future<void> editBanner(
+    String id, {
+    required String kind,
+    required String title,
+    required String url,
+  }) async {
+    final banner = await _apiService.updateBanner(
+      id,
+      kind: kind,
+      title: title,
+      url: url,
+    );
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(
+        banners: [
+          for (final existing in profile.banners)
+            if (existing.id == id) banner else existing,
+        ],
+      ),
+    );
+  }
+
+  Future<void> removeBanner(String id) async {
+    await _apiService.deleteBanner(id);
+    final profile = state.profile;
+    if (profile == null) return;
+    state = state.copyWith(
+      profile: profile.copyWith(
+        banners: profile.banners
+            .where((banner) => banner.id != id)
+            .toList(growable: false),
+      ),
+    );
+  }
+
   Future<String?> changePassword(
       String currentPassword, String newPassword) async {
     try {
@@ -211,4 +320,11 @@ final profileProvider =
   );
 
   return notifier;
+});
+
+/// Task 05 — public (shareable) profile lookup for the deep-link viewer.
+/// Auto-disposed per username and requires no authentication.
+final publicProfileProvider =
+    FutureProvider.autoDispose.family<PublicProfile, String>((ref, username) {
+  return ref.watch(authApiServiceProvider).getPublicProfile(username);
 });

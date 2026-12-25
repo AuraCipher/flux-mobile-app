@@ -94,4 +94,53 @@ class ProfileValidation {
     }
     return null;
   }
+
+  // --- Task 05 — profile links, banners, gender ---------------------------
+
+  static const int linkTitleMax = 64;
+
+  /// Approved banner types — "Add music, profiles and more."
+  static const List<String> bannerKinds = ['music', 'profile', 'other'];
+
+  /// Approved gender options. A null stored value means "never chose".
+  static const List<String> genderOptions = [
+    'female',
+    'male',
+    'non_binary',
+    'prefer_not_to_say',
+  ];
+
+  /// Link title rule — required, 1–64 characters after trimming.
+  static String? linkTitleError(String? raw) {
+    final value = raw?.trim() ?? '';
+    if (value.isEmpty) return 'Title is required';
+    if (value.length > linkTitleMax) {
+      return 'Title must be at most $linkTitleMax characters';
+    }
+    return null;
+  }
+
+  /// Link/banner URL rule — required, well-formed absolute HTTP(S) URL.
+  /// Mirrors the backend's `httpUrlField('URL')`.
+  static String? profileUrlError(String? raw) {
+    final value = raw?.trim() ?? '';
+    if (value.isEmpty) return 'URL is required';
+    if (value.length > avatarUrlMax) {
+      return 'URL must be at most $avatarUrlMax characters';
+    }
+    if (value.contains(RegExp(r'\s'))) {
+      return 'Enter a valid HTTP or HTTPS URL';
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme) {
+      return 'Enter a valid HTTP or HTTPS URL';
+    }
+    if (uri.scheme != 'http' && uri.scheme != 'https') {
+      return 'Only HTTP and HTTPS URLs are supported';
+    }
+    if (uri.host.isEmpty) {
+      return 'Enter a valid HTTP or HTTPS URL';
+    }
+    return null;
+  }
 }

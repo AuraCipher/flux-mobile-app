@@ -55,21 +55,21 @@ class EditProfileFieldFrame extends StatelessWidget {
   }
 }
 
-/// Accent text action shared by the Edit Profile screen's visual
-/// placeholders ('Edit picture or avatar', 'Add link', 'Add banners',
-/// 'Learn more'). Presentational only — taps are inert until the features
-/// ship, matching the codebase's placeholder idiom (no fake behaviour).
+/// Accent text action shared by the Edit Profile screen ('Edit picture or
+/// avatar', 'Add link', 'Add banners', 'Learn more'). Actions that have a
+/// destination pass [onTap]; the remaining placeholders stay inert (no fake
+/// behaviour).
 class EditProfileAccentLink extends StatelessWidget {
   final String label;
+  final VoidCallback? onTap;
 
-  const EditProfileAccentLink(this.label, {super.key});
+  const EditProfileAccentLink(this.label, {super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      // Placeholder action — feature ships in its own task.
-      onTap: () {},
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
         child: Text(

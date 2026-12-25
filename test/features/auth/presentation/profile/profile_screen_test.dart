@@ -19,12 +19,34 @@ import 'package:flux/features/auth/providers/auth_repository.dart';
 import 'package:flux/features/auth/providers/auth_state.dart';
 import 'package:flux/features/auth/providers/profile_provider.dart';
 import 'package:flux/features/auth/services/auth_api_service.dart';
+import 'package:flux/features/auth/services/profile_sharer.dart';
 
 class MockAuthApiService extends Mock implements AuthApiService {}
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
+/// Records Share Profile invocations instead of opening the native sheet.
+class _FakeProfileSharer implements ProfileSharer {
+  final List<({String displayName, String username, String profileUrl})>
+      shares = [];
+  Object? failure;
+
+  @override
+  Future<void> shareProfile({
+    required String displayName,
+    required String username,
+    required String profileUrl,
+  }) async {
+    if (failure != null) throw failure!;
+    shares.add((
+      displayName: displayName,
+      username: username,
+      profileUrl: profileUrl,
+    ));
+  }
+}
 
 late MockAuthApiService mockApiService;
 late MockAuthRepository mockRepository;
@@ -75,6 +97,7 @@ UserProfile _baselineProfile() => UserProfile(
       bio: 'Hello Flux',
       isVerified: true,
       createdAt: DateTime(2026, 1, 1),
+      profileUrl: 'https://web.aurexflux.top/u/testuser',
     );
 
 AuthStorage _authStorage() {
@@ -87,11 +110,16 @@ AuthStorage _authStorage() {
   return AuthStorage(SecureStorage(mock));
 }
 
-Widget _app({bool authenticatedAuthState = false, bool realEditScreen = false}) {
+Widget _app({
+  bool authenticatedAuthState = false,
+  bool realEditScreen = false,
+  ProfileSharer? sharer,
+}) {
   final overrides = <Override>[
     authApiServiceProvider.overrideWithValue(mockApiService),
     authRepositoryProvider.overrideWithValue(mockRepository),
     authStorageProvider.overrideWithValue(_authStorage()),
+    if (sharer != null) profileSharerProvider.overrideWithValue(sharer),
   ];
   if (authenticatedAuthState) {
     overrides.add(authStateProvider.overrideWith(_FakeAuthNotifier.new));
@@ -627,6 +655,8 @@ void main() {
             username: any(named: 'username'),
             avatarUrl: any(named: 'avatarUrl'),
             bio: any(named: 'bio'),
+            gender: any(named: 'gender'),
+            aiGeneratedProfile: any(named: 'aiGeneratedProfile'),
           )).thenAnswer(
         (_) async => UserProfile(
           id: 'user-1',
@@ -668,6 +698,72 @@ void main() {
       expect(find.text('Renamed User'), findsOneWidget);
       expect(find.text('Freshly edited bio'), findsOneWidget);
       expect(find.text('Test User'), findsNothing);
+    });
+  });
+
+  group('ProfileScreen — Share Profile (Task 05)', () {
+    testWidgets('shares display name, username and the backend profile URL',
+        (tester) async {
+      final sharer = _FakeProfileSharer();
+      await tester.pumpWidget(_app(sharer: sharer));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+
+      expect(sharer.shares, hasLength(1));
+      expect(sharer.shares.single.displayName, 'Test User');
+      expect(sharer.shares.single.username, 'testuser');
+      expect(
+        sharer.shares.single.profileUrl,
+        'https://web.aurexflux.top/u/testuser',
+      );
+    });
+
+    testWidgets('falls back to the Flux deep link when no URL is cached',
+        (tester) async {
+      when(() => mockApiService.getProfile()).thenAnswer(
+        (_) async => UserProfile(
+          id: 'user-1',
+          email: 'test@flux.test',
+          username: 'testuser',
+          displayName: 'Test User',
+          avatarUrl: null,
+          bio: null,
+          isVerified: true,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+      final sharer = _FakeProfileSharer();
+      await tester.pumpWidget(_app(sharer: sharer));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+
+      expect(
+        sharer.shares.single.profileUrl,
+        'flux://app/profile/testuser',
+      );
+    });
+
+    testWidgets('a failed share sheet is reported without crashing',
+        (tester) async {
+      final sharer = _FakeProfileSharer()..failure = Exception('no sheet');
+      await tester.pumpWidget(_app(sharer: sharer));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share Profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not open the share sheet.'), findsOneWidget);
+      expect(find.text('Share Profile'), findsOneWidget);
     });
   });
 
